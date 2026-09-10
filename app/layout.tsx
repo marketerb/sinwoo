@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "신우아이앤씨 | 분양대행·부동산 개발 전문기업 SINWOO Inc.",
-  description: "서울 마곡 기반 전문 부동산 솔루션 프로바이더. 분양대행, 개발컨설팅, 투자자문, PM 서비스. 10년 40건+ 성공 프로젝트.",
+  description: "서울 마곡 기반 전문 부동산 솔루션 프로바이더. 분양대행, 개발컨설팅, 투자자문, PM 서비스. 11년 32건 성공 프로젝트.",
   keywords: "분양대행, 부동산개발, 분양대행사, 마곡분양, 투자자문, 개발PM, 신우아이앤씨, SINWOO",
   openGraph: {
     title: "신우아이앤씨 SINWOO Inc. — 전문 부동산 솔루션",
@@ -26,6 +26,13 @@ export const metadata: Metadata = {
   },
   icons: { icon: "/favicon.ico" },
 };
+
+/*
+ * 히어로 인트로 게이트 — 첫 페인트 전에 html.intro-pending 을 걸어둔다.
+ * React 가 하이드레이션된 뒤에 숨기면 "다 보였다가 갑자기 숨는" 역순 깜빡임이 생긴다.
+ * HeroIntro 컴포넌트가 재생을 끝내면 클래스를 지우고, 스크립트가 실패해도 4초 뒤엔 스스로 풀린다.
+ */
+const INTRO_GATE = `try{if(location.pathname==="/"&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("intro-pending");setTimeout(function(){document.documentElement.classList.remove("intro-pending")},4000)}}catch(e){}`;
 
 export default async function RootLayout({
   children,
@@ -43,8 +50,16 @@ export default async function RootLayout({
     <html
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
+        {/* Pretendard — 한글 다이내믹 서브셋 (필요한 글자 범위만 내려받음) */}
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+          crossOrigin="anonymous"
+        />
+        <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
         {/* Google Analytics 4 — 관리자에서 ID 입력 시 자동 활성화 */}
         {gaId && (
           <>

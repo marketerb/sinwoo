@@ -1,8 +1,13 @@
 "use client";
 
 import Navigation from "./components/Navigation";
+import HeroIntro from "./components/HeroIntro";
 import { COMPANY_PROFILE_PDF, COMPANY_PROFILE_FILENAME, DEFAULT_PHONE } from "./config";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
+
+/* 마곡 3D 지도는 데스크톱·WebGL 환경에서만 필요하므로 클라이언트에서 지연 로드한다 */
+const HeroMap = dynamic(() => import("./components/HeroMap"), { ssr: false });
 
 /* 모노크롬 미니멀 — 골드는 극소량 액센트로만 사용 */
 const G = {
@@ -11,10 +16,8 @@ const G = {
   dark2: "#333333", muted: "#6b6b6b",
   light: "#FAFAFA",
   lighter: "#F5F5F5",
-  border: "rgba(0,0,0,0.08)", borderGold: "rgba(0,0,0,0.08)",
+  border: "rgba(0,0,0,0.08)", borderGold: "rgba(184,147,90,0.35)",
 };
-/* 구 골드 그라데이션 자리 — 모노크롬에서는 딥블랙 솔리드 */
-const gradText = { color: G.dark } as React.CSSProperties;
 
 /* SVG 아이콘 헬퍼 — Feather/Heroicons 스타일 라인 아이콘 */
 const Ico = ({ d, size = 28 }: { d: string | string[]; size?: number }) => (
@@ -28,56 +31,140 @@ const icons = {
   chartBars:  ["M3 3v18h18M7 16V9M12 16V5M17 16v-4"],
   trendUp:    ["M22 7L13.5 15.5 8.5 10.5 2 17M16 7h6v6"],
   clipboard:  ["M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"],
-  star:       ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
-  search:     ["M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"],
-  docCheck:   ["M9 12l2 2 4-4M7 4.5A2 2 0 015 6.5v11A2 2 0 007 19.5h10A2 2 0 0019 17.5v-11A2 2 0 0017 4.5M9 4.5h6"],
-  target:     ["M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z"],
-  megaphone:  ["M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"],
-  home:       ["M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2zM9 22V12h6v10"],
-  shield:     ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"],
   layers:     ["M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"],
   award:      ["M12 2a6 6 0 100 12 6 6 0 000-12zM15.477 12.89L17 22l-5-3-5 3 1.523-9.11"],
   share:      ["M18 2a3 3 0 100 6 3 3 0 000-6zM6 9a3 3 0 100 6 3 3 0 000-6zM18 16a3 3 0 100 6 3 3 0 000-6zM8.59 13.51l6.83 3.98M15.41 6.51L8.59 10.49"],
   chat:       ["M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"],
   mail:       ["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zM22 6l-10 7L2 6"],
-  printer:    ["M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"],
   mapPin:     ["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0zM12 10a2 2 0 100-4 2 2 0 000 4z"],
   chevronUp:  ["M18 15l-6-6-6 6"],
+  arrow:      ["M5 12h14M13 6l6 6-6 6"],
+  phone:      ["M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.64A2 2 0 012 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"],
 };
 
+/* ─── 콘텐츠 데이터 ─── */
+
+/* 사업영역 — 지명원 기준 4개 영역 */
+const SCOPES = [
+  {
+    tab: "분양대행", en: "Distribution", icon: icons.building,
+    title: "현장에 맞는 전략으로, 100% 성공 분양을 목표로 합니다",
+    desc: "아파트 · 오피스텔 · 지식산업센터 · 상업시설 등 현장 특성에 적합한 마케팅 방식을 개발하고, 전문 영업조직을 구성·투입해 계약과 고객관리까지 책임집니다.",
+    flow: ["사업지 분석 · 타겟 설정 · 상품 컨셉 도출", "마케팅 전략 수립 · 광고홍보 · 가망고객 DB 확보", "전문 영업조직 투입 · 청약 · 계약 · 사후 고객관리"],
+    tags: ["아파트", "오피스텔", "지식산업센터", "복합상업시설", "호텔"],
+    metricLabel: "누적 분양 세대·실", metric: "11,000+",
+  },
+  {
+    tab: "개발 컨설팅", en: "Consulting", icon: icons.chartBars,
+    title: "최유효 이용분석으로 사업의 방향을 먼저 정합니다",
+    desc: "입지환경 · 인문사회 환경 · 관련 법규 · 시장 동향을 분석하고, 사업수지와 가격 분석을 통해 고객 이익을 극대화하는 최적의 개발 전략을 제시합니다.",
+    flow: ["시장조사 · 입지 및 법규 검토", "SWOT 분석 · 상품 포지셔닝", "사업성 검토 · 전략 수립 · 실행 로드맵"],
+    tags: ["시장조사", "SWOT분석", "사업성검토", "전략수립"],
+    metricLabel: "분석 기반 의사결정", metric: "Data-driven",
+  },
+  {
+    tab: "투자자문", en: "Investment", icon: icons.trendUp,
+    title: "준공 전후 매입·매각의 최적 투자 솔루션",
+    desc: "건축물의 매입 · 매각을 위한 가치 평가와 투자 구조 설계, 우량 투자자 매칭까지 투자 전 과정을 자문합니다.",
+    flow: ["자산 가치 평가 · 시장 비교 분석", "매입 · 매각 전략 및 투자 구조 설계", "투자자 매칭 · 거래 종결 지원"],
+    tags: ["매입자문", "매각자문", "공동주택", "수익형 부동산"],
+    metricLabel: "전문 네트워크", metric: "건설사 · 시행사 · 금융",
+  },
+  {
+    tab: "개발 PM", en: "Project Management", icon: icons.clipboard,
+    title: "사업지 선정부터 사후관리까지, 프로젝트 전 과정을 대행합니다",
+    desc: "사업기획 · 인허가 · 분양 · 준공 이후 관리까지 프로젝트의 일정과 리스크를 통합 관리해 사업의 시작과 끝을 책임집니다.",
+    flow: ["사업지 선정 · 사업기획 · 인허가 지원", "분양 · 시공 단계 일정 및 리스크 관리", "준공 · 입주 · 사후관리"],
+    tags: ["사업기획", "인허가", "분양", "사후관리"],
+    metricLabel: "수행 현장", metric: "32 Projects",
+  },
+];
+
+/* 분양 프로세스 — 6단계 */
+const PROCESS = [
+  { step: "01", title: "분양대행 의뢰", sub: "업무범위 · 대행계약", desc: "사업주와 업무 범위를 협의하고 분양대행 계약을 체결합니다. 현장 전담 TF를 구성해 첫날부터 실행 체계를 갖춥니다.", items: ["업무 범위 결정", "대행 계약 체결", "전담팀 구성"] },
+  { step: "02", title: "환경분석 · 검토", sub: "입지 · 법규 · 타당성", desc: "입지환경과 인문·사회 환경, 관련 법규와 시장 동향을 분석해 사업의 타당성을 검토합니다.", items: ["입지환경 · 상권 분석", "관련 법규 검토", "사업 타당성 검토"] },
+  { step: "03", title: "타겟 설정", sub: "표적시장 · 상품 컨셉", desc: "표적 시장을 선정하고 상품 컨셉을 도출합니다. 수요를 측정해 분양 전략의 기준을 세웁니다.", items: ["표적시장 선정", "상품 컨셉 도출", "수요 측정"] },
+  { step: "04", title: "마케팅 전략 수립", sub: "차별화 · 광고홍보 · DB", desc: "상품 차별화 포인트를 정하고 광고홍보 기획과 가망고객 DB 확보 전략을 수립합니다.", items: ["상품 차별화 전략", "광고 · 홍보 기획", "가망고객 DB 확보"] },
+  { step: "05", title: "사전 마케팅", sub: "사업설명회 · 가망고객", desc: "사업설명회와 사전 홍보를 통해 가망고객을 확보하고 본 분양의 열기를 만듭니다.", items: ["사업설명회 개최", "가망고객 확보", "사전 홍보 집행"] },
+  { step: "06", title: "분양운영 · 계약", sub: "청약 · 계약 · 고객관리", desc: "청약과 분양 상담, 계약 체결과 고객관리까지 현장 운영 전반을 책임집니다.", items: ["청약 · 분양 상담", "계약 체결", "입주 고객 관리"] },
+];
+
+/* 지명원(회사소개서) 기준 진행 현장 — 최신 연도 우선 · 총 32개 현장 */
+const timelineGroups: { year: string; items: { name: string }[] }[] = [
+  { year: "2026", items: [{ name: "힐스테이트 회룡역파크뷰" }] },
+  { year: "2025", items: [{ name: "동작구 보라매 파르크힐" }, { name: "이문 아이파크자이 3단지" }, { name: "천안 힐스테이트 두정역" }] },
+  { year: "2024", items: [{ name: "이수 헤리드" }, { name: "신광교 클라우드시티" }, { name: "신길 AK 푸르지오" }] },
+  { year: "2023", items: [{ name: "상도 푸르지오 클라베뉴" }, { name: "한화 포레나 인천학익" }, { name: "오산 세마 현대프리미어 캠퍼스" }] },
+  { year: "2022", items: [{ name: "지축 아쿠아테라스몰" }, { name: "포항 아이파크" }] },
+  { year: "2021", items: [{ name: "마곡 르웨스트" }, { name: "마곡 그랑시엘" }] },
+  { year: "2020", items: [{ name: "블루원 주차타워" }] },
+  { year: "2019", items: [{ name: "김포 상미공단 센트럴 팩토리움" }, { name: "송림센트럴타워" }] },
+  { year: "2018", items: [{ name: "마곡지구 매그넘793" }, { name: "마곡 M타워" }] },
+  { year: "2017", items: [{ name: "해운대 뷰띠크테라스 호텔" }, { name: "인하대 헤리움 메트로타워" }, { name: "영종도 스카이파크리움" }] },
+  { year: "2016", items: [{ name: "가산 경우 유미어스" }, { name: "에이스네스트빌" }, { name: "충북혁신도시 밀라움" }, { name: "마곡 문영퀸즈파크10" }, { name: "마곡 문영퀸즈파크9" }, { name: "배곧 힘찬헤리움2" }] },
+  { year: "2015", items: [{ name: "배곧 힘찬헤리움1" }, { name: "마곡 프라이빗 타워2" }, { name: "동탄마크폴리스" }, { name: "안강프라이빗타워" }] },
+];
+
+/* 회사 연혁 — 지명원 기준 법인 이력 */
+const milestones = [
+  { year: "2015", month: "04", title: "하이앤드컴퍼니 설립", desc: "부동산 개발·분양대행 사업 개시" },
+  { year: "2017", month: "02", title: "하이앤드컴퍼니 법인변경", desc: "사업 영역 확장 및 조직 재편" },
+  { year: "2021", month: "06", title: "주식회사 신우아이앤씨 설립", desc: "현 법인 출범 · 마곡 본사" },
+  { year: "현재", month: "",   title: "누적 32개 현장 수행", desc: "전국 7개 시·도 · 11,000세대·실" },
+];
+
+/* 지역별 실적 분포 — 지명원 32개 현장 집계 (x·y는 지도 SVG 좌표) */
+const regions: { name: string; count: number; x: number; y: number; areas?: string; sites: string[] }[] = [
+  { name: "서울", count: 14, x: 133, y: 100, areas: "강서 · 동작 · 영등포 · 동대문 · 금천", sites: ["마곡 르웨스트", "상도 푸르지오 클라베뉴", "이문 아이파크자이 3단지"] },
+  { name: "경기", count: 9, x: 162, y: 142, areas: "시흥 · 화성 · 김포 · 고양 · 오산 · 용인 · 의정부", sites: ["신광교 클라우드시티", "오산 세마 현대프리미어 캠퍼스", "지축 아쿠아테라스몰"] },
+  { name: "인천", count: 5, x: 92, y: 126, areas: "미추홀 · 남동 · 동구 · 중구(영종)", sites: ["한화 포레나 인천학익", "인하대 헤리움 메트로타워", "송림센트럴타워"] },
+  { name: "충남", count: 1, x: 145, y: 190, sites: ["천안 힐스테이트 두정역"] },
+  { name: "충북", count: 1, x: 200, y: 175, sites: ["충북혁신도시 밀라움"] },
+  { name: "경북", count: 1, x: 348, y: 274, sites: ["포항 아이파크"] },
+  { name: "부산", count: 1, x: 322, y: 372, sites: ["해운대 뷰띠크테라스 호텔"] },
+];
+const maxRegion = Math.max(...regions.map(r => r.count));
+
+const BRANDS = ["힐스테이트", "아이파크", "자이 Xi", "푸르지오", "한화 포레나", "두산위브", "힘찬건설", "문영건설", "현대 프리미어캠퍼스", "마크폴리스"];
+
 export default function Home() {
-  const statsRef = useRef<HTMLElement>(null);
-  const [statsOn, setStatsOn] = useState(false);
-  const [counts, setCounts] = useState({ y: 0, p: 0, u: 0, s: 0, b: 0 });
+  const [counts, setCounts] = useState({ y: 0, p: 0, u: 0, b: 0 });
+  const countsStarted = useRef(false);
   const [showTop, setShowTop] = useState(false);
   const [company, setCompany] = useState<{ phone?: string; email?: string; address?: string; kakao_channel?: string } | null>(null);
   /* 히어로 배경영상 — 모바일은 경량 SD, 데스크톱은 HD (마운트 후 선택해 불필요 다운로드 방지) */
   const [heroVideo, setHeroVideo] = useState<string | null>(null);
+  const [scope, setScope] = useState(0);
+  const [step, setStep] = useState(0);
   /* 상담 신청 폼 상태 */
   const [formState, setFormState] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [formError, setFormError] = useState("");
 
-  useEffect(() => { fetchCompany(); }, []);
-
   useEffect(() => {
-    setHeroVideo(window.matchMedia("(max-width: 767px)").matches ? "/hero-bg-mobile.mp4" : "/hero-bg.mp4");
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/company");
+        if (res.ok && alive) setCompany(await res.json());
+      } catch { }
+    })();
+    return () => { alive = false; };
   }, []);
 
   useEffect(() => {
-    const el = statsRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting && !statsOn) { setStatsOn(true); animateCounts(); }
-    }, { threshold: 0.3 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [statsOn]);
+    const id = requestAnimationFrame(() => {
+      setHeroVideo(window.matchMedia("(max-width: 767px)").matches ? "/hero-bg-mobile.mp4" : "/hero-bg.mp4");
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
+  /* 스크롤 리빌 */
   useEffect(() => {
-    const items = document.querySelectorAll(".fade-in-on-scroll");
+    const items = document.querySelectorAll(".fade-in-on-scroll, .rise");
     const io = new IntersectionObserver((entries) => {
       entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); } });
-    }, { threshold: 0.06 });
+    }, { threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
     items.forEach(el => io.observe(el));
     return () => io.disconnect();
   }, []);
@@ -85,29 +172,25 @@ export default function Home() {
   /* 스크롤 탑버튼 표시 여부 */
   useEffect(() => {
     const fn = () => setShowTop(window.scrollY > 500);
-    window.addEventListener("scroll", fn);
+    window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
   }, []);
 
-  function animateCounts() {
+  /* 히어로 숫자 카운트업 — 인트로가 끝나면 시작 */
+  const animateCounts = useCallback(() => {
+    if (countsStarted.current) return;
+    countsStarted.current = true;
     /* 지명원 기준: 2015~2026 진행 프로젝트 32건, 확인 가능 분양 세대·실 11,000+ */
-    const targets = { y: 11, p: 32, u: 11000, s: 100, b: 6 };
-    const dur = 1500, start = Date.now();
-    const tick = () => {
-      const p = Math.min((Date.now() - start) / dur, 1);
+    const targets = { y: 11, p: 32, u: 11000, b: 6 };
+    const dur = 1400, start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / dur, 1);
       const e = 1 - Math.pow(1 - p, 3);
-      setCounts({ y: Math.floor(e * targets.y), p: Math.floor(e * targets.p), u: Math.floor(e * targets.u), s: Math.floor(e * targets.s), b: Math.floor(e * targets.b) });
+      setCounts({ y: Math.round(e * targets.y), p: Math.round(e * targets.p), u: Math.round(e * targets.u), b: Math.round(e * targets.b) });
       if (p < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }
-
-  async function fetchCompany() {
-    try {
-      const res = await fetch("/api/company");
-      if (res.ok) setCompany(await res.json());
-    } catch { }
-  }
+  }, []);
 
   /* 상담 신청 → /api/contact 로 전송 (담당자 이메일 발송) */
   async function submitContact(e: React.FormEvent<HTMLFormElement>) {
@@ -144,231 +227,159 @@ export default function Home() {
     }
   }
 
-  /* 지명원(회사소개서) 기준 진행 현장 — 최신 연도 우선 · 총 32개 현장 */
-  const timelineGroups: { year: string; items: { name: string }[] }[] = [
-    { year: "2026", items: [{ name: "힐스테이트 회룡역파크뷰" }] },
-    { year: "2025", items: [{ name: "동작구 보라매 파르크힐" }, { name: "이문 아이파크자이 3단지" }, { name: "천안 힐스테이트 두정역" }] },
-    { year: "2024", items: [{ name: "이수 헤리드" }, { name: "신광교 클라우드시티" }, { name: "신길 AK 푸르지오" }] },
-    { year: "2023", items: [{ name: "상도 푸르지오 클라베뉴" }, { name: "한화 포레나 인천학익" }, { name: "오산 세마 현대프리미어 캠퍼스" }] },
-    { year: "2022", items: [{ name: "지축 아쿠아테라스몰" }, { name: "포항 아이파크" }] },
-    { year: "2021", items: [{ name: "마곡 르웨스트" }, { name: "마곡 그랑시엘" }] },
-    { year: "2020", items: [{ name: "블루원 주차타워" }] },
-    { year: "2019", items: [{ name: "김포 상미공단 센트럴 팩토리움" }, { name: "송림센트럴타워" }] },
-    { year: "2018", items: [{ name: "마곡지구 매그넘793" }, { name: "마곡 M타워" }] },
-    { year: "2017", items: [{ name: "해운대 뷰띠크테라스 호텔" }, { name: "인하대 헤리움 메트로타워" }, { name: "영종도 스카이파크리움" }] },
-    { year: "2016", items: [{ name: "가산 경우 유미어스" }, { name: "에이스네스트빌" }, { name: "충북혁신도시 밀라움" }, { name: "마곡 문영퀸즈파크10" }, { name: "마곡 문영퀸즈파크9" }, { name: "배곧 힘찬헤리움2" }] },
-    { year: "2015", items: [{ name: "배곧 힘찬헤리움1" }, { name: "마곡 프라이빗 타워2" }, { name: "동탄마크폴리스" }, { name: "안강프라이빗타워" }] },
-  ];
-
-  /* 회사 연혁 — 지명원 기준 법인 이력 */
-  const milestones = [
-    { year: "2015", month: "04", title: "하이앤드컴퍼니 설립", desc: "부동산 개발·분양대행 사업 개시" },
-    { year: "2017", month: "02", title: "하이앤드컴퍼니 법인변경", desc: "사업 영역 확장 및 조직 재편" },
-    { year: "2021", month: "06", title: "주식회사 신우아이앤씨 설립", desc: "현 법인 출범 · 마곡 본사" },
-    { year: "현재", month: "",   title: "누적 32개 현장 수행", desc: "전국 7개 시·도 · 11,000세대·실" },
-  ];
-
-  /* 지역별 실적 분포 — 지명원 32개 현장 집계 (x·y는 지도 SVG 좌표) */
-  const regions: { name: string; count: number; x: number; y: number; areas?: string; sites: string[] }[] = [
-    {
-      name: "서울", count: 14, x: 133, y: 100,
-      areas: "강서 · 동작 · 영등포 · 동대문 · 금천",
-      sites: ["마곡 르웨스트", "상도 푸르지오 클라베뉴", "이문 아이파크자이 3단지"],
-    },
-    {
-      name: "경기", count: 9, x: 162, y: 142,
-      areas: "시흥 · 화성 · 김포 · 고양 · 오산 · 용인 · 의정부",
-      sites: ["신광교 클라우드시티", "오산 세마 현대프리미어 캠퍼스", "지축 아쿠아테라스몰"],
-    },
-    {
-      name: "인천", count: 5, x: 92, y: 126,
-      areas: "미추홀 · 남동 · 동구 · 중구(영종)",
-      sites: ["한화 포레나 인천학익", "인하대 헤리움 메트로타워", "송림센트럴타워"],
-    },
-    { name: "충남", count: 1, x: 145, y: 190, sites: ["천안 힐스테이트 두정역"] },
-    { name: "충북", count: 1, x: 200, y: 175, sites: ["충북혁신도시 밀라움"] },
-    { name: "경북", count: 1, x: 348, y: 274, sites: ["포항 아이파크"] },
-    { name: "부산", count: 1, x: 322, y: 372, sites: ["해운대 뷰띠크테라스 호텔"] },
-  ];
-  const maxRegion = Math.max(...regions.map(r => r.count));
+  const phone = company?.phone || DEFAULT_PHONE;
+  const telHref = `tel:${phone.replace(/[^0-9]/g, "")}`;
+  const cur = SCOPES[scope];
+  const st = PROCESS[step];
 
   return (
     <div style={{ background: "#fff" }}>
       <Navigation />
 
-      {/* ─── HERO ─── */}
-      {/* nav는 fixed라 document flow 차지 안 함 → 100vh 사용, paddingTop으로 nav 여백 확보 */}
-      <section
-        id="home"
-        className="flex flex-col justify-end relative overflow-hidden px-5 sm:px-10 md:px-12 pb-16 md:pb-20"
-        style={{ minHeight: "100svh", paddingTop: "100px", background: "#0a0a0a url('/hero-poster.jpg') center/cover no-repeat" }}
-      >
-        {/* Background video — 마운트 후 화면폭에 맞는 소스만 로드 */}
-        {heroVideo && (
-          <video
-            autoPlay muted loop playsInline preload="auto" poster="/hero-poster.jpg"
-            key={heroVideo}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", zIndex: 0 }}
-          >
-            <source src={heroVideo} type="video/mp4" />
-          </video>
-        )}
-        {/* Dark overlay — 텍스트 가독성 */}
-        <div className="absolute inset-0" style={{ zIndex: 1, background: "linear-gradient(180deg,rgba(0,0,0,0.60) 0%,rgba(0,0,0,0.42) 42%,rgba(0,0,0,0.82) 100%)" }} />
+      {/* ═══════════════ HERO ═══════════════ */}
+      <section id="home" className="hero">
+        {/* 배경: 영상(폴백) → 데스크톱에선 마곡 3D 지도가 이 위를 덮는다 */}
+        <div className="hero__media" aria-hidden="true">
+          {heroVideo && (
+            <video autoPlay muted loop playsInline preload="auto" poster="/hero-poster.jpg" key={heroVideo}>
+              <source src={heroVideo} type="video/mp4" />
+            </video>
+          )}
+        </div>
+        <HeroMap heroId="home" />
+        <div className="hero__shade" aria-hidden="true" />
 
-        {/* Ghost Watermark — 대형 타이포, 영상 위 은은하게 */}
-        <div className="absolute hidden lg:block" style={{
-          top: "20%", left: 0, right: 0, zIndex: 2,
-          fontSize: "clamp(80px,13vw,200px)", fontWeight: 900,
-          color: "rgba(255,255,255,0.07)",
-          letterSpacing: "-6px", lineHeight: 1,
-          userSelect: "none", pointerEvents: "none",
-          paddingLeft: "5vw", whiteSpace: "nowrap", overflow: "hidden",
-        }}>신우아이앤씨</div>
+        {/* 인트로 프레임 — 0→100% 가 오르며 테두리가 그려진다 */}
+        <HeroIntro onDone={animateCounts} />
 
         {/* Side label */}
-        <div className="absolute top-1/2 left-10 -translate-y-1/2 hidden lg:block" style={{ zIndex: 2, writingMode: "vertical-lr", fontSize: ".6rem", letterSpacing: "4px", color: "rgba(255,255,255,0.45)", textTransform: "uppercase" }}>
-          SINWOO Inc. · Est. 2015 · Seoul
-        </div>
+        <div className="hero__side hidden lg:block" aria-hidden="true">SINWOO Inc. · Est. 2015 · Magok, Seoul</div>
 
-        {/* Scroll indicator */}
-        <div className="absolute right-10 bottom-24 hidden lg:flex flex-col items-center gap-3" style={{ zIndex: 2 }}>
-          <div style={{ width: "1px", height: "60px", background: `linear-gradient(to bottom,transparent,rgba(255,255,255,0.9))`, animation: "scrollLine 1.8s ease-in-out infinite" }} />
-          <span style={{ fontSize: ".6rem", color: "rgba(255,255,255,0.6)" }}>scroll</span>
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 max-w-7xl">
-          {/* Eyebrow */}
-          <div className="inline-flex items-center gap-2 mb-10" style={{ color: "rgba(255,255,255,0.92)", fontSize: ".68rem", letterSpacing: "3px", fontWeight: 700, textTransform: "uppercase" }}>
-            <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: G.gold, animation: "pulse 2s ease infinite", display: "inline-block" }} />
-            전문 분양대행 · 부동산 솔루션
+        <div className="shell hero__in">
+          <p className="eyebrow">부동산 개발 · 분양대행 · 컨설팅 · PM</p>
+          <h1><em>부동산의 가치를</em><br />설계하고 완성합니다</h1>
+          <p className="lede">
+            2015년부터 아파트 · 오피스텔 · 지식산업센터 · 상업시설을 맡아온 분양대행사입니다.
+            개발 컨설팅부터 투자자문, PM까지 사업의 시작과 끝을 책임지는 <b>부동산 전문 파트너</b>입니다.
+          </p>
+          <div className="hero__cta">
+            <a href="#contact" className="btn btn--white">사업 문의하기</a>
+            <a href="#portfolio" className="btn btn--ghost">실적 32건 보기</a>
+            {COMPANY_PROFILE_PDF && (
+              <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME} className="btn btn--ghost">
+                지명원 내려받기
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
+              </a>
+            )}
           </div>
 
-          {/* Title */}
-          <h1 className="mb-10" style={{ fontWeight: 900, lineHeight: "1.0", letterSpacing: "-2px", fontSize: "clamp(38px,6.5vw,96px)", textShadow: "0 2px 30px rgba(0,0,0,0.4)" }}>
-            <span style={{ color: "#fff", display: "block" }}>부동산의 가치를</span>
-            <span style={{ display: "block", color: "#fff", fontFamily: "'Nanum Myeongjo','Playfair Display',serif" }}>
-              설계하고 완성합니다.
-            </span>
-          </h1>
+          <dl className="hero__stats num">
+            <div><dt>업력</dt><dd>{counts.y}<small>년+</small></dd></div>
+            <div><dt>누적 프로젝트</dt><dd>{counts.p}<small>건</small></dd></div>
+            <div><dt>분양 세대 · 실</dt><dd>{counts.u.toLocaleString()}<small>+</small></dd></div>
+            <div><dt>전문 영업본부</dt><dd>{counts.b}<small>개</small></dd></div>
+          </dl>
+        </div>
 
-          {/* Bottom row: desc + CTA */}
-          <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-8 flex-wrap">
-            <p style={{ maxWidth: "380px", fontSize: ".92rem", color: "rgba(255,255,255,0.78)", lineHeight: "1.9" }}>
-              개발 컨설팅부터 분양대행, 투자자문, PM까지<br />
-              사업의 시작과 끝을 책임지는 <span style={{ color: "#fff", fontWeight: 700 }}>부동산 전문 파트너</span>입니다.
-            </p>
-            {/* White primary + outlined-white secondary (영상 위 대비) */}
-            <div className="flex gap-3 flex-wrap">
-              <a href="#portfolio" className="btn-hero-primary">실적 32건 보기 →</a>
-              <a href="#contact" className="btn-hero-line">사업 문의하기</a>
-              {COMPANY_PROFILE_PDF && (
-                <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME} className="btn-hero-line">지명원 다운로드 ↓</a>
-              )}
-            </div>
+        <a className="hero__scroll" href="#about" aria-label="아래로 스크롤">
+          <span>SCROLL</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </a>
+      </section>
+
+      {/* ═══════════════ PARTNER BRANDS (marquee) ═══════════════ */}
+      <section className="sec sec--tight sec--paper" style={{ borderBottom: `1px solid ${G.border}` }}>
+        <div className="shell" style={{ textAlign: "center", marginBottom: "28px" }}>
+          <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", fontWeight: 700, marginBottom: "6px" }}>Partners</div>
+          <p style={{ fontSize: ".85rem", color: G.muted }}>신우아이앤씨가 분양을 함께한 주요 브랜드</p>
+        </div>
+        <div className="marquee" aria-label="협력 브랜드">
+          <div className="marquee__track">
+            {[...BRANDS, ...BRANDS].map((b, i) => <span key={i} className="brand-chip" aria-hidden={i >= BRANDS.length}>{b}</span>)}
           </div>
         </div>
       </section>
 
-      {/* ─── STATS ─── */}
-      <section ref={statsRef} style={{ background: "#fff", borderBottom: `1px solid ${G.border}`, padding: "clamp(56px,9vw,96px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-5">
-            {[
-              { num: `${counts.y}`, unit: "+", label: "경력 (Years)" },
-              { num: `${counts.p}`, unit: "건", label: "프로젝트 실적" },
-              { num: counts.u.toLocaleString(), unit: "+", label: "누적 분양 세대·실" },
-              { num: `${counts.s}`, unit: "%", label: "성공 분양 목표" },
-              { num: `${counts.b}`, unit: "개", label: "전문 영업본부" },
-            ].map((s, i) => (
-              <div key={i} className={`text-center ${i === 4 ? "col-span-2 md:col-span-1" : ""}`} style={{ padding: "clamp(24px,4vw,40px) 16px", borderRight: i < 4 ? `1px solid ${G.border}` : "none", transition: "background .3s", cursor: "default" }}
-                onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = G.goldPale}
-                onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = ""}>
-                <div style={{ fontSize: "clamp(36px,4vw,60px)", fontWeight: 900, letterSpacing: "-3px", lineHeight: 1, ...gradText }}>
-                  {s.num}<span style={{ fontSize: ".9rem", fontWeight: 400, color: G.muted, WebkitTextFillColor: G.muted }}>{s.unit}</span>
-                </div>
-                <div style={{ fontSize: ".72rem", color: G.muted, letterSpacing: "1px", marginTop: "6px" }}>{s.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── PARTNER BRANDS ─── */}
-      <section style={{ background: G.lighter, borderBottom: `1px solid ${G.border}`, padding: "clamp(48px,7vw,72px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto text-center">
-          <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", fontWeight: 700, marginBottom: "8px" }}>Partners</div>
-          <p style={{ fontSize: ".85rem", color: G.muted, marginBottom: "36px" }}>신우아이앤씨가 분양을 함께한 주요 브랜드</p>
-          <div className="brand-strip">
-            {["힐스테이트", "아이파크", "자이 Xi", "푸르지오", "한화 포레나", "두산위브", "힘찬건설", "문영건설", "현대 프리미어캠퍼스", "마크폴리스"].map((b, i) => (
-              <span key={i} className="brand-chip fade-in-on-scroll" style={{ transitionDelay: `${i * 40}ms` }}>{b}</span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── ABOUT ─── */}
-      <section id="about" style={{ background: G.light, padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto">
+      {/* ═══════════════ ABOUT ═══════════════ */}
+      <section id="about" className="sec">
+        <div className="shell">
           <div className="grid md:grid-cols-2 gap-14 md:gap-24 items-start">
-            <div className="fade-in-on-scroll">
-              <div className="s-tag">About SINWOO</div>
-              <div className="s-rule" />
-              <h2 className="s-title mb-8">신우아이앤씨<br /><span style={gradText}>소개</span></h2>
-              <p style={{ fontSize: "1rem", color: G.muted, lineHeight: 2, marginBottom: "32px", maxWidth: "460px" }}>
-                <strong style={{ color: G.dark, fontWeight: 700 }}>주식회사 신우아이앤씨</strong>는 전문적인 지식과 경험을 바탕으로 고객의 가치와 신뢰를 최우선으로 삼는 <strong style={{ color: G.dark, fontWeight: 700 }}>전문 부동산 솔루션 프로바이더</strong>입니다.<br /><br />
-                시장분석, 개발기획, 투자자문, 분양마케팅, 프로젝트 관리까지 사업 전 과정의 통합 솔루션을 제공합니다.
+            <div className="rise">
+              <p className="eyebrow">About SINWOO</p>
+              <h2 className="h-section">기대를 뛰어넘는<br /><em>부동산 전문 파트너</em></h2>
+              <p className="lede" style={{ maxWidth: "46ch" }}>
+                <strong style={{ color: G.dark, fontWeight: 700 }}>주식회사 신우아이앤씨</strong>는 전문적인 지식과 경험을 바탕으로 고객의 가치와 신뢰를 최우선으로 삼는 부동산 솔루션 프로바이더입니다.
+                시장분석 · 개발기획 · 투자자문 · 분양마케팅 · 프로젝트 관리까지 사업 전 과정의 통합 솔루션을 제공합니다.
               </p>
-              <div style={{ background: "#fff", border: `1px solid ${G.border}`, padding: "20px 24px", borderRadius: "16px", boxShadow: `0 4px 20px rgba(0,0,0,0.05)`, marginBottom: "24px" }}>
-                <h3 style={{ fontSize: "1.1rem", fontStyle: "italic", fontFamily: "'Playfair Display',serif", color: G.dark, marginBottom: "6px" }}>"Above &amp; Beyond"</h3>
-                <p style={{ fontSize: ".8rem", color: G.muted, lineHeight: "1.7" }}>기대를 뛰어넘다, 그 이상을 위해 최선을 다하는 신우아이앤씨의 약속입니다.</p>
+              <div style={{ marginTop: "28px", background: G.light, border: `1px solid ${G.border}`, padding: "22px 26px", borderRadius: "16px" }}>
+                <h3 style={{ fontSize: "1.25rem", fontStyle: "italic", fontFamily: "var(--font-serif)", color: G.dark, marginBottom: "6px" }}>&ldquo;Above &amp; Beyond&rdquo;</h3>
+                <p style={{ fontSize: ".82rem", color: G.muted, lineHeight: "1.7" }}>기대를 뛰어넘다 — 그 이상을 위해 최선을 다하는 신우아이앤씨의 약속입니다.</p>
               </div>
-              {/* 회사 정보 필 — 비공개 처리 */}
+              <div className="hero__cta" style={{ marginTop: "28px" }}>
+                <a href="#business" className="btn btn--ink">사업영역 보기</a>
+                <a href={telHref} className="btn btn--line">TEL {phone}</a>
+              </div>
             </div>
-            <div className="fade-in-on-scroll" style={{ transitionDelay: "150ms" }}>
-              <div className="grid grid-cols-2 gap-3 mb-5">
+            <div className="rise" style={{ transitionDelay: "120ms" }}>
+              <div className="grid grid-cols-2 gap-3">
                 {[
                   { icon: icons.layers, title: "맞춤형 전략", desc: "프로젝트별 최적 전략과 이용기획" },
                   { icon: icons.award,  title: "풍부한 경험", desc: "11년 32건 성공 프로젝트 노하우" },
                   { icon: icons.share,  title: "전문 네트워크", desc: "건설사·시행사 전문 협력 네트워크" },
                   { icon: icons.chat,   title: "커뮤니케이션", desc: "신속한 소통으로 프로젝트 가속화" },
                 ].map((item, i) => (
-                  <div key={i} style={{ padding: "20px", borderRadius: "14px", background: "#fff", border: `1px solid ${G.border}`, transition: "all .3s" }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = G.borderGold; (e.currentTarget as HTMLElement).style.boxShadow = `0 4px 20px rgba(0,0,0,0.05)`; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = G.border; (e.currentTarget as HTMLElement).style.boxShadow = ""; }}>
-                    <div style={{ color: G.dark, marginBottom: "8px" }}>
-                      <Ico d={item.icon} size={22} />
-                    </div>
-                    <div style={{ fontSize: ".82rem", fontWeight: 700, color: G.dark, marginBottom: "4px" }}>{item.title}</div>
-                    <div style={{ fontSize: ".72rem", color: G.muted, lineHeight: "1.5" }}>{item.desc}</div>
+                  <div key={i} className="feature-tile">
+                    <div style={{ color: G.dark, marginBottom: "12px" }}><Ico d={item.icon} size={24} /></div>
+                    <div style={{ fontSize: ".9rem", fontWeight: 700, color: G.dark, marginBottom: "4px" }}>{item.title}</div>
+                    <div style={{ fontSize: ".76rem", color: G.muted, lineHeight: "1.6" }}>{item.desc}</div>
                   </div>
                 ))}
               </div>
-              <div style={{ padding: "24px", background: G.lighter, borderRadius: "14px", border: `1px solid ${G.border}` }}>
-                <div style={{ fontSize: ".72rem", letterSpacing: "2px", color: G.gold, textTransform: "uppercase", fontWeight: 700, marginBottom: "10px" }}>Why SINWOO?</div>
-                <div style={{ fontSize: ".82rem", color: G.dark2, lineHeight: "1.8" }}>
-                  ✓ 11년 분양대행 전문 경험<br />
-                  ✓ 32건 성공 프로젝트 실적<br />
-                  ✓ 6개 전문 영업본부 보유<br />
-                  ✓ 대형 건설 브랜드 협력 이력<br />
-                  ✓ 성공 분양 100% 목표의식
-                </div>
+              <div style={{ marginTop: "12px", padding: "24px 26px", background: G.dark, color: "#fff", borderRadius: "16px" }}>
+                <div style={{ fontSize: ".66rem", letterSpacing: "2.5px", color: G.gold2, textTransform: "uppercase", fontWeight: 700, marginBottom: "12px" }}>Why SINWOO?</div>
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "8px", fontSize: ".85rem", color: "rgba(255,255,255,.82)" }}>
+                  {["11년 분양대행 전문 경험", "32건 성공 프로젝트 실적", "6개 전문 영업본부 보유", "대형 건설 브랜드 협력 이력", "성공 분양 100% 목표의식"].map((t, i) => (
+                    <li key={i} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                      <span style={{ width: 16, height: 16, borderRadius: "50%", background: "rgba(212,173,110,.18)", color: G.gold2, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                      </span>{t}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
 
+          {/* ── 분양은 사람이 합니다 — 3 pillars ── */}
+          <div style={{ marginTop: "clamp(56px,8vw,88px)" }}>
+            <div className="sec__head rise" style={{ marginBottom: "32px" }}>
+              <p className="eyebrow">Why SINWOO</p>
+              <h2 className="h-section">분양은 사람이 합니다</h2>
+            </div>
+            <div className="pillars">
+              {[
+                { t: "분양 전문가로만 구성된 조직", d: "아파트 · 주상복합 · 상업시설 · 오피스텔 · 지식산업센터를 두루 경험한 인력으로 팀을 꾸립니다. 대표이사 직속 개발사업부 · 마케팅기획부 아래 6개 영업본부가 현장에 붙습니다." },
+                { t: "시장조사에서 시작하는 전략", d: "입지환경 · 인문사회 환경 · 관련 법규 · 시장 동향을 먼저 분석합니다. 사업수지와 가격 분석으로 숫자를 확인한 다음에 팔기 시작합니다." },
+                { t: "시작과 끝을 함께 책임집니다", d: "사업지 선정 · 인허가 · 분양 · 준공 이후 관리까지 PM으로 이어집니다. 분양이 끝나면 사라지는 대행사가 아닙니다." },
+              ].map((p, i) => (
+                <article key={i} className="pillar rise" style={{ transitionDelay: `${i * 90}ms` }}>
+                  <div className="pillar__no">0{i + 1}</div>
+                  <h3 className="h-card">{p.t}</h3>
+                  <p>{p.d}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+
           {/* ── 회사 연혁 ── */}
-          <div className="history-block fade-in-on-scroll">
-            <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", fontWeight: 700, marginBottom: "6px" }}>History</div>
-            <p style={{ fontSize: "1.05rem", fontWeight: 700, color: G.dark, marginBottom: "28px" }}>2015년부터 이어온 발자취</p>
+          <div className="history-block rise">
+            <p className="eyebrow">History</p>
+            <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark, marginBottom: "28px" }}>2015년부터 이어온 발자취</p>
             <div className="history-grid">
               {milestones.map((m, i) => (
                 <div key={i} className={`history-item${i === milestones.length - 1 ? " history-item-now" : ""}`}>
                   <div className="history-dot" />
-                  <div className="history-year">
-                    {m.year}{m.month && <span>.{m.month}</span>}
-                  </div>
+                  <div className="history-year">{m.year}{m.month && <span>.{m.month}</span>}</div>
                   <div className="history-title">{m.title}</div>
                   <div className="history-desc">{m.desc}</div>
                 </div>
@@ -378,110 +389,80 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── SERVICES BENTO ─── */}
-      <section id="business" style={{ background: "#fff", padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="flex justify-between items-end flex-wrap gap-6 mb-16">
-            <div>
-              <div className="s-tag">Services</div>
-              <div className="s-rule" />
-              <h2 className="s-title">전문 서비스 <span style={gradText}>영역</span></h2>
-            </div>
-            <p style={{ maxWidth: "300px", fontSize: ".85rem", color: G.muted, lineHeight: "1.8" }}>
-              현장 특성을 최적화한 맞춤형 전략으로 프로젝트의 성공을 이끕니다.
-            </p>
+      {/* ═══════════════ BUSINESS SCOPE (다크 · 탐색기) ═══════════════ */}
+      <section id="business" className="sec sec--dark">
+        <div className="shell">
+          <div className="sec__head rise">
+            <p className="eyebrow">Business Scope</p>
+            <h2 className="h-section">부동산 개발에 관한 종합적인 해결방안을<br className="hidden md:block" /> 누구보다 앞서 제시합니다</h2>
+            <p className="lede">분양대행 · 개발 컨설팅 · 투자자문 · 개발 PM. 네 가지 영역을 한 팀이 이어서 수행합니다. 영역을 눌러보세요.</p>
           </div>
-          <div className="bento">
-            <div className="bc b1 fade-in-on-scroll">
-              <div className="bc-num">01 / Distribution</div>
-              <div className="bc-icon" style={{ color: G.dark }}><Ico d={icons.building} size={38} /></div>
-              <div className="bc-en">Distribution</div>
-              <div className="bc-kr">분양대행</div>
-              <p className="bc-desc">아파트, 오피스텔, 지식산업센터 등 현장특성에 적합한 마케팅 방식을 개발하고 전문 영업조직을 구성·운영하여 100% 성공 분양을 목표로 합니다.</p>
-              <div className="bc-tags">
-                {["지식산업센터", "복합상업시설", "아파트", "오피스텔", "호텔"].map((t, i) => <span key={i} className="bc-tag">{t}</span>)}
-              </div>
+
+          <div className="scope rise">
+            <div className="scope__tabs" role="tablist" aria-label="사업 영역">
+              {SCOPES.map((s, i) => (
+                <button key={i} type="button" role="tab" className="scope__tab" aria-selected={scope === i}
+                  onClick={() => setScope(i)} onMouseEnter={() => setScope(i)}>
+                  <b>0{i + 1}</b>
+                  <div><strong>{s.tab}</strong><span>{s.en}</span></div>
+                  <Ico d={icons.arrow} size={18} />
+                </button>
+              ))}
             </div>
-            <div className="bc b2 fade-in-on-scroll" style={{ transitionDelay: "80ms" }}>
-              <div className="bc-num">02 / Consulting</div>
-              <div className="bc-icon" style={{ color: G.dark }}><Ico d={icons.chartBars} size={38} /></div>
-              <div className="bc-en">Consulting</div>
-              <div className="bc-kr">부동산 개발 컨설팅</div>
-              <p className="bc-desc">최유효 이용분석과 가격분석을 통해 최적의 전략으로 고객 이익을 극대화합니다.</p>
-              <div className="bc-tags">
-                {["시장조사", "SWOT분석", "사업성검토", "전략수립"].map((t, i) => <span key={i} className="bc-tag">{t}</span>)}
+            <div className="scope__panel" data-index={`0${scope + 1}`} role="tabpanel">
+              <div className="scope__panel-in" key={scope}>
+                <div style={{ color: G.gold2, marginBottom: "18px" }}><Ico d={cur.icon} size={34} /></div>
+                <h3 className="h-card">{cur.title}</h3>
+                <p>{cur.desc}</p>
+                <ol className="scope__flow">
+                  {cur.flow.map((f, k) => <li key={k}><b>{String(k + 1).padStart(2, "0")}</b><span>{f}</span></li>)}
+                </ol>
+                <div className="scope__tags">{cur.tags.map((t, k) => <span key={k}>{t}</span>)}</div>
+                <div className="scope__metric"><span>{cur.metricLabel}</span><b>{cur.metric}</b></div>
               </div>
-            </div>
-            <div className="bc b3 fade-in-on-scroll" style={{ transitionDelay: "160ms" }}>
-              <div className="bc-num">03 / Investment</div>
-              <div className="bc-icon" style={{ color: G.dark }}><Ico d={icons.trendUp} size={38} /></div>
-              <div className="bc-en">Investment</div>
-              <div className="bc-kr">부동산 투자자문</div>
-              <p className="bc-desc">준공 전후 건축물 매입·매각을 위한 최적의 투자솔루션.</p>
-              <div className="bc-tags">
-                {["매입자문", "매각자문", "공동주택"].map((t, i) => <span key={i} className="bc-tag">{t}</span>)}
-              </div>
-            </div>
-            <div className="bc b4 fade-in-on-scroll" style={{ transitionDelay: "240ms" }}>
-              <div className="bc-num">04 / PM</div>
-              <div className="bc-icon" style={{ color: G.dark }}><Ico d={icons.clipboard} size={38} /></div>
-              <div className="bc-en">Project Management</div>
-              <div className="bc-kr">부동산 개발 PM</div>
-              <p className="bc-desc">사업지 선정부터 사후관리까지 프로젝트 전 과정 대행.</p>
-              <div className="bc-tags">
-                {["사업기획", "분양", "이후관리"].map((t, i) => <span key={i} className="bc-tag">{t}</span>)}
-              </div>
-            </div>
-            <div className="bc b5 bc-highlight fade-in-on-scroll" style={{ transitionDelay: "320ms" }}>
-              <div className="bc-num" style={{ color: G.gold }}>SINWOO VALUE</div>
-              <div style={{ color: G.dark, margin: "16px 0" }}><Ico d={icons.star} size={38} /></div>
-              <div style={{ fontSize: "1rem", fontWeight: 700, color: G.dark, marginBottom: "10px", lineHeight: "1.4" }}>맞춤형 전략 ·<br />전문 네트워크</div>
-              <div style={{ fontSize: ".78rem", color: G.muted, lineHeight: "1.8" }}>사람 · 공정 가치경영 · 네트워크 · 전도적 역량으로 모든 프로젝트에 최선을 다합니다.</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ─── PROCESS ─── */}
-      <section id="process" style={{ background: G.light, padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="s-tag">분양대행 진행 절차</div>
-          <div className="s-rule" />
-          <h2 className="s-title mb-4">PROCESS</h2>
-          <p style={{ fontSize: ".88rem", color: G.muted, lineHeight: "1.8", marginBottom: "56px", maxWidth: "560px" }}>
-            사업지 의뢰부터 계약·고객관리까지, 현장특성에 적합한 마케팅 방안을 개발하고 전문 영업조직을 구성·투입하여 <strong style={{ color: G.dark }}>100% 성공 분양</strong>을 목적으로 합니다.
-          </p>
-          <div className="relative">
-            <div className="hidden md:block absolute top-9 left-[8.33%] right-[8.33%]" style={{ height: "1px", background: `linear-gradient(to right,transparent,${G.border},transparent)` }} />
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-8 relative">
-              {[
-                { s: "01", title: "분양대행 의뢰", desc: "업무범위 결정 · 대행계약 · 전담팀 구성", icon: icons.docCheck },
-                { s: "02", title: "환경분석·검토", desc: "입지환경 · 관련법규 · 사업타당성", icon: icons.search },
-                { s: "03", title: "타겟 설정",     desc: "표적시장 선정 · 상품 컨셉 · 수요측정", icon: icons.target },
-                { s: "04", title: "마케팅 전략수립", desc: "상품 차별화 · 광고홍보 기획 · DB확보", icon: icons.chartBars },
-                { s: "05", title: "사전 마케팅",   desc: "사업설명회 · 가망고객 확보 · 홍보", icon: icons.megaphone },
-                { s: "06", title: "분양운영·계약", desc: "청약·분양 상담 / 계약 / 고객관리", icon: icons.home },
-              ].map((p, i) => (
-                <div key={i} className="flex flex-col items-center text-center fade-in-on-scroll" style={{ transitionDelay: `${i * 80}ms` }}>
-                  <div style={{ width: "72px", height: "72px", borderRadius: "50%", border: `1px solid ${G.border}`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "10px", background: G.light, boxShadow: "0 4px 16px rgba(0,0,0,0.06)", transition: "transform .3s, border-color .3s, box-shadow .3s", cursor: "default", color: G.dark }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1.1)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(184,147,90,0.35)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 8px 24px rgba(184,147,90,0.18)"; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = ""; (e.currentTarget as HTMLElement).style.borderColor = G.border; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 16px rgba(0,0,0,0.06)"; }}>
-                    <Ico d={p.icon} size={28} />
-                  </div>
-                  <p style={{ fontSize: ".65rem", color: G.gold, fontWeight: 700, letterSpacing: "1px", marginBottom: "4px" }}>STEP {p.s}</p>
-                  <p style={{ fontSize: ".82rem", fontWeight: 700, color: G.dark, marginBottom: "4px" }}>{p.title}</p>
-                  <p style={{ fontSize: ".68rem", color: G.muted, lineHeight: "1.6" }}>{p.desc}</p>
-                </div>
+      {/* ═══════════════ PROCESS ═══════════════ */}
+      <section id="process" className="sec sec--paper">
+        <div className="shell">
+          <div className="sec__head rise">
+            <p className="eyebrow">How We Work</p>
+            <h2 className="h-section">분양 프로세스</h2>
+            <p className="lede">사업지 의뢰부터 계약 · 고객관리까지, 한 팀이 여섯 단계를 이어서 수행합니다. 현장 특성에 적합한 마케팅 방안을 개발하고 전문 영업조직을 투입해 <strong style={{ color: G.dark }}>100% 성공 분양</strong>을 목표로 합니다.</p>
+          </div>
+
+          <div className="proc rise">
+            <ol className="proc__steps" role="tablist" aria-label="분양 프로세스 단계">
+              {PROCESS.map((p, i) => (
+                <li key={i}>
+                  <button type="button" role="tab" className="proc__step" aria-selected={step === i}
+                    onClick={() => setStep(i)} onMouseEnter={() => setStep(i)}>
+                    <span className="proc__dot num">{p.step}</span>
+                    <span className="proc__label">{p.title}</span>
+                    <span className="proc__sub">{p.sub}</span>
+                  </button>
+                </li>
               ))}
+            </ol>
+            <div className="proc__panel" role="tabpanel" aria-live="polite">
+              <div className="proc__panel-in" key={step}>
+                <span className="proc__no num">STEP {st.step} / 06</span>
+                <h3 className="h-card">{st.title}</h3>
+                <p>{st.desc}</p>
+                <ul className="proc__items">{st.items.map((it, k) => <li key={k}>{it}</li>)}</ul>
+              </div>
             </div>
           </div>
 
           {/* 조직 구성 — 지명원 조직도 반영 */}
-          <div style={{ marginTop: "64px", background: "#fff", border: `1px solid ${G.border}`, borderRadius: "20px", padding: "clamp(28px,4.5vw,44px)" }} className="fade-in-on-scroll">
-            <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", fontWeight: 700, marginBottom: "8px" }}>Organization</div>
+          <div className="card-white rise" style={{ marginTop: "56px" }}>
+            <p className="eyebrow">Organization</p>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "12px", marginBottom: "20px" }}>
-              <p style={{ fontSize: "1.05rem", fontWeight: 700, color: G.dark }}>현장에 투입되는 전문 조직</p>
-              <p style={{ fontSize: ".78rem", color: G.muted }}>대표이사 직속 개발사업부·마케팅기획부 + 6개 전문 영업본부</p>
+              <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>현장에 투입되는 전문 조직</p>
+              <p style={{ fontSize: ".78rem", color: G.muted }}>대표이사 직속 개발사업부 · 마케팅기획부 + 6개 전문 영업본부</p>
             </div>
             <div className="org-grid">
               {[
@@ -492,8 +473,8 @@ export default function Home() {
                 { t: "법률·세무 고문", d: "프로젝트 리스크 자문" },
               ].map((o, i) => (
                 <div key={i} className="org-card">
-                  <div style={{ fontSize: ".85rem", fontWeight: 700, color: G.dark, marginBottom: "4px" }}>{o.t}</div>
-                  <div style={{ fontSize: ".72rem", color: G.muted, lineHeight: "1.6" }}>{o.d}</div>
+                  <div style={{ fontSize: ".88rem", fontWeight: 700, color: G.dark, marginBottom: "4px" }}>{o.t}</div>
+                  <div style={{ fontSize: ".74rem", color: G.muted, lineHeight: "1.6" }}>{o.d}</div>
                 </div>
               ))}
             </div>
@@ -501,33 +482,33 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── PORTFOLIO ─── */}
-      <section id="portfolio" style={{ background: G.light, padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)", borderTop: `1px solid ${G.border}` }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="flex justify-between items-end flex-wrap gap-6 mb-16">
+      {/* ═══════════════ PORTFOLIO ═══════════════ */}
+      <section id="portfolio" className="sec sec--line">
+        <div className="shell">
+          <div className="sec__head rise" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "24px" }}>
             <div>
-              <div className="s-tag">Portfolio</div>
-              <div className="s-rule" />
-              <h2 className="s-title">사업 <span style={gradText}>실적</span></h2>
+              <p className="eyebrow">Track Record</p>
+              <h2 className="h-section">프로젝트 현황</h2>
+              <p className="lede">전국 7개 시·도에서 32개 현장을 수행했습니다. 수도권을 중심으로 충청 · 영남까지 이어집니다.</p>
             </div>
-            <div style={{ fontSize: "clamp(50px,7vw,90px)", fontWeight: 900, letterSpacing: "-4px", lineHeight: 1, ...gradText }}>
-              32<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: 0, fontWeight: 400 }}> Projects</span>
+            <div className="num" style={{ fontSize: "clamp(56px,7vw,100px)", fontWeight: 200, letterSpacing: "-.04em", lineHeight: 1, color: G.dark }}>
+              32<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: ".1em", fontWeight: 600, marginLeft: "8px" }}>PROJECTS</span>
             </div>
           </div>
 
           {/* ── 전국 현장 분포 지도 ── */}
-          <div style={{ background: "#fff", borderRadius: "20px", border: `1px solid ${G.border}`, padding: "clamp(24px,4.5vw,40px)", marginBottom: "24px" }} className="fade-in-on-scroll">
-            <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", marginBottom: "6px", fontWeight: 700 }}>Nationwide Coverage</div>
+          <div className="card-white rise" style={{ background: G.light, marginBottom: "20px" }}>
             <div className="map-head">
-              <p style={{ fontSize: "1.05rem", fontWeight: 700, color: G.dark }}>전국 7개 시·도, 32개 현장</p>
+              <div>
+                <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", marginBottom: "6px", fontWeight: 700 }}>Nationwide Coverage</div>
+                <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>전국 7개 시·도, 32개 현장</p>
+              </div>
               <p style={{ fontSize: ".78rem", color: G.muted }}>원이 클수록 수행 현장이 많은 지역입니다</p>
             </div>
 
             <div className="map-wrap">
-              {/* 지도 */}
               <div className="map-canvas">
                 <svg viewBox="0 0 380 500" style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="신우아이앤씨 전국 현장 분포 지도">
-                  {/* 대한민국 윤곽 (단순화) */}
                   <path
                     d="M101 22 Q84 60 75 100 Q80 135 88 167 Q70 178 57 194 Q74 218 88 239
                        Q94 262 97 283 Q86 320 79 355 Q75 385 75 411 Q86 440 97 461
@@ -537,10 +518,7 @@ export default function Home() {
                        Q291 58 273 33 Q264 20 255 6 Q178 14 101 22 Z"
                     fill="#f2efe9" stroke={G.gold} strokeWidth="1" strokeOpacity="0.35" strokeLinejoin="round"
                   />
-                  {/* 제주 */}
                   <ellipse cx="93" cy="482" rx="22" ry="10" fill="#f2efe9" stroke={G.gold} strokeWidth="1" strokeOpacity="0.25" />
-
-                  {/* 지역 마커 */}
                   {regions.map((r) => {
                     const rad = 6 + Math.sqrt(r.count) * 5;
                     const strong = r.count / maxRegion;
@@ -555,7 +533,6 @@ export default function Home() {
                 </svg>
               </div>
 
-              {/* 지역별 대표 현장 */}
               <div className="map-list">
                 {regions.map((r) => {
                   const rest = r.count - r.sites.length;
@@ -577,15 +554,13 @@ export default function Home() {
             </div>
           </div>
 
-          <div style={{ background: "#fff", borderRadius: "20px", border: `1px solid ${G.border}`, padding: "clamp(24px,4.5vw,40px)", marginBottom: "48px" }}>
-            <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", marginBottom: "24px", fontWeight: 700 }}>▸ 2015 → 2026 전체 진행 프로젝트</div>
+          <div className="card-white rise">
+            <p className="eyebrow">2015 → 2026 전체 진행 프로젝트</p>
             {timelineGroups.map((group) => (
-              <div key={group.year} className="tl-group fade-in-on-scroll">
-                <div className="tl-group-year">{group.year}</div>
+              <div key={group.year} className="tl-group">
+                <div className="tl-group-year num">{group.year}</div>
                 <div className="tl-group-items">
-                  {group.items.map((item, i) => (
-                    <span key={i} className="tl-chip">{item.name}</span>
-                  ))}
+                  {group.items.map((item, i) => <span key={i} className="tl-chip">{item.name}</span>)}
                 </div>
               </div>
             ))}
@@ -593,49 +568,64 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── CEO MESSAGE ─── */}
-      <section id="ceo-message" style={{ background: G.lighter, padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)", borderTop: `1px solid ${G.border}` }}>
-        <div className="max-w-4xl mx-auto fade-in-on-scroll">
-          <div style={{ background: "#fff", border: `1px solid ${G.borderGold}`, borderRadius: "24px", padding: "clamp(36px,5.5vw,72px)", boxShadow: "0 20px 60px rgba(184,147,90,0.08)" }}>
-            <div style={{ fontSize: ".65rem", letterSpacing: "4px", textTransform: "uppercase", color: G.gold, marginBottom: "20px", fontWeight: 700 }}>CEO MESSAGE</div>
-            <h2 style={{ fontSize: "clamp(22px,3.5vw,42px)", fontWeight: 800, color: G.dark, lineHeight: "1.3", marginBottom: "24px", fontStyle: "italic", fontFamily: "'Nanum Myeongjo','Playfair Display',serif" }}>
-              "고객의 성공이 곧 우리의 성장입니다."
-            </h2>
-            <p style={{ fontSize: "1rem", color: G.muted, lineHeight: 2, maxWidth: "600px" }}>
-              풍부한 경험과 전문성을 바탕으로 프로젝트의 성공을 위한 최적의 솔루션을 제공하겠습니다. 신우아이앤씨는 고객과의 신뢰 관계를 최우선으로 생각하며, 언제나 고객의 편에서 최선의 노력을 다하겠습니다.
-            </p>
-            <div style={{ marginTop: "32px", paddingTop: "24px", borderTop: `1px solid ${G.border}` }}>
-              <div style={{ fontSize: ".88rem", color: G.dark, fontWeight: 700 }}>임중용</div>
-              <div style={{ fontSize: ".75rem", color: G.muted, marginTop: "4px" }}>주식회사 신우아이앤씨 대표이사</div>
+      {/* ═══════════════ CEO MESSAGE (다크) ═══════════════ */}
+      <section id="ceo-message" className="sec sec--dark">
+        <div className="shell">
+          <figure className="quote rise" style={{ margin: 0 }}>
+            <div>
+              <p className="eyebrow">CEO Message</p>
+              <blockquote>&ldquo;고객의 성공이 곧 <span>우리의 성장</span>입니다.&rdquo;</blockquote>
+              <p className="quote__body">
+                풍부한 경험과 전문성을 바탕으로 프로젝트의 성공을 위한 최적의 솔루션을 제공하겠습니다. 신우아이앤씨는 고객과의 신뢰 관계를 최우선으로 생각하며, 언제나 고객의 편에서 최선의 노력을 다하겠습니다.
+              </p>
+              <figcaption><b>임중용</b>주식회사 신우아이앤씨 대표이사</figcaption>
+            </div>
+            <div className="quote__aside">
+              <dl>
+                <div><dt>Company</dt><dd>주식회사 신우아이앤씨 (SINWOO Inc.)</dd></div>
+                <div><dt>Established</dt><dd>2015년 4월 사업 개시 · 2021년 6월 현 법인 설립</dd></div>
+                <div><dt>Head Office</dt><dd>서울특별시 강서구 마곡중앙6로 45 리더스퀘어마곡 6층</dd></div>
+                <div><dt>Business</dt><dd>분양대행 · 개발 컨설팅 · 투자자문 · 개발 PM</dd></div>
+                <div><dt>Slogan</dt><dd style={{ fontFamily: "var(--font-serif)", fontStyle: "italic" }}>Above &amp; Beyond</dd></div>
+              </dl>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      {/* ═══════════════ CTA BAND ═══════════════ */}
+      <section className="sec sec--tight">
+        <div className="shell">
+          <div className="band rise">
+            <div>
+              <h2>사업지 검토가 필요하시면 먼저 살펴보겠습니다</h2>
+              <p>사업지 위치 · 규모 · 유형만 알려주시면 24시간 내 회신드립니다.</p>
+            </div>
+            <div className="band__cta">
+              <a href="#contact" className="btn btn--white">사업 문의하기</a>
+              {COMPANY_PROFILE_PDF && <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME} className="btn btn--ghost">지명원 내려받기</a>}
             </div>
           </div>
         </div>
       </section>
 
-      {/* ─── CONTACT ─── */}
-      <section id="contact" style={{ background: "#fff", padding: "clamp(64px,10vw,104px) clamp(20px,5vw,48px)" }}>
-        <div className="max-w-7xl mx-auto">
+      {/* ═══════════════ CONTACT ═══════════════ */}
+      <section id="contact" className="sec sec--paper">
+        <div className="shell">
           <div className="grid md:grid-cols-2 gap-14 md:gap-20">
-
             {/* 연락처 + 네이버 지도 */}
-            <div className="fade-in-on-scroll">
-              <div className="s-tag">Contact</div>
-              <div className="s-rule" />
-              <h2 className="s-title mb-10">오시는 <span style={gradText}>길</span></h2>
-              <div style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "28px" }}>
-                {/* 전화 — DB 값 우선, 없으면 대표번호 */}
-                <div className="cc-card">
-                  <div className="cc-icon" style={{ color: G.dark }}>
-                    <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                      <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.64A2 2 0 012 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" />
-                    </svg>
-                  </div>
+            <div className="rise">
+              <p className="eyebrow">Contact</p>
+              <h2 className="h-section" style={{ marginBottom: "32px" }}>오시는 길</h2>
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "24px" }}>
+                <div className="cc-card" style={{ background: "#fff" }}>
+                  <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.phone} size={20} /></div>
                   <div>
                     <div className="cc-label">대표전화</div>
-                    <a href={`tel:${(company?.phone || DEFAULT_PHONE).replace(/[^0-9]/g,"")}`} className="cc-val" style={{ textDecoration: "none", fontWeight: 700 }}>{company?.phone || DEFAULT_PHONE}</a>
+                    <a href={telHref} className="cc-val num" style={{ textDecoration: "none", fontWeight: 700, fontSize: "1.05rem" }}>{phone}</a>
                   </div>
                 </div>
-                <div className="cc-card">
+                <div className="cc-card" style={{ background: "#fff" }}>
                   <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mail} size={20} /></div>
                   <div>
                     <div className="cc-label">Email</div>
@@ -644,7 +634,7 @@ export default function Home() {
                     </a>
                   </div>
                 </div>
-                <div className="cc-card">
+                <div className="cc-card" style={{ background: "#fff" }}>
                   <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mapPin} size={20} /></div>
                   <div>
                     <div className="cc-label">Location</div>
@@ -655,60 +645,38 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* 네이버 지도 영역 */}
-              <div style={{ borderRadius: "16px", overflow: "hidden", border: `1px solid ${G.border}`, position: "relative" }}>
-                {/* 지도 헤더 */}
-                <div style={{ padding: "12px 16px", background: "#fff", borderBottom: `1px solid ${G.border}`, display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ borderRadius: "16px", overflow: "hidden", border: `1px solid ${G.border}`, position: "relative", background: "#fff" }}>
+                <div style={{ padding: "12px 16px", borderBottom: `1px solid ${G.border}`, display: "flex", alignItems: "center", gap: "8px" }}>
                   <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: G.gold, display: "inline-block" }} />
                   <span style={{ fontSize: ".75rem", color: G.muted }}>서울 강서구 마곡 · SINWOO Inc.</span>
                 </div>
-                {/* 지도 플레이스홀더 (배경 이미지 스타일) */}
                 <div style={{
                   height: "240px",
                   background: G.lighter,
-                  backgroundImage: `
-                    linear-gradient(rgba(0,0,0,0.05) 1px,transparent 1px),
-                    linear-gradient(90deg,rgba(0,0,0,0.05) 1px,transparent 1px)`,
+                  backgroundImage: `linear-gradient(rgba(0,0,0,0.05) 1px,transparent 1px), linear-gradient(90deg,rgba(0,0,0,0.05) 1px,transparent 1px)`,
                   backgroundSize: "30px 30px",
                   display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: "12px",
-                  position: "relative"
                 }}>
-                  {/* 핀 마커 */}
-                  <div style={{
-                    width: "48px", height: "48px", borderRadius: "50%",
-                    background: G.dark, display: "flex", alignItems: "center", justifyContent: "center",
-                    color: "#fff", boxShadow: `0 0 0 12px rgba(0,0,0,0.06)`,
-                    animation: "pulseBadge 2s ease infinite"
-                  }}>
+                  <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: G.dark, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", boxShadow: "0 0 0 12px rgba(0,0,0,0.06)" }}>
                     <Ico d={icons.mapPin} size={24} />
                   </div>
                   <div style={{ textAlign: "center" }}>
                     <p style={{ fontSize: ".82rem", fontWeight: 700, color: G.dark }}>리더스퀘어마곡 6층</p>
                     <p style={{ fontSize: ".72rem", color: G.muted }}>마곡중앙6로 45</p>
                   </div>
-                  {/* 네이버 지도 링크 버튼 */}
                   <a
                     href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%20%EA%B0%95%EC%84%9C%EA%B5%AC%20%EB%A7%88%EA%B3%A1%EC%A4%91%EC%95%996%EB%A1%9C%2045%20%EB%A6%AC%EB%8D%94%EC%8A%A4%ED%80%98%EC%96%B4%EB%A7%88%EA%B3%A1"
                     target="_blank" rel="noopener noreferrer"
-                    style={{
-                      padding: "10px 24px", borderRadius: "100px",
-                      background: "#03c75a", color: "#fff",
-                      fontSize: ".78rem", fontWeight: 700, textDecoration: "none",
-                      boxShadow: "0 4px 16px rgba(3,199,90,0.25)",
-                      transition: "all .3s"
-                    }}
-                    onMouseEnter={e => (e.currentTarget as HTMLElement).style.boxShadow = "0 8px 24px rgba(3,199,90,0.35)"}
-                    onMouseLeave={e => (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 16px rgba(3,199,90,0.25)"}
-                  >
-                    네이버 지도로 보기 →
-                  </a>
+                    style={{ padding: "10px 24px", borderRadius: "100px", background: "#03c75a", color: "#fff", fontSize: ".78rem", fontWeight: 700, textDecoration: "none", boxShadow: "0 4px 16px rgba(3,199,90,0.25)" }}
+                  >네이버 지도로 보기 →</a>
                 </div>
               </div>
             </div>
 
             {/* 상담 신청 폼 */}
-            <div className="fade-in-on-scroll" style={{ transitionDelay: "150ms" }}>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: G.dark, marginBottom: "24px" }}>무료 상담 신청</h3>
+            <div className="rise" style={{ transitionDelay: "120ms" }}>
+              <p className="eyebrow">Inquiry</p>
+              <h3 style={{ fontSize: "1.35rem", fontWeight: 700, color: G.dark, marginBottom: "20px", letterSpacing: "-.02em" }}>무료 상담 신청</h3>
               <div style={{ background: "#fff", border: `1px solid ${G.border}`, borderRadius: "20px", padding: "clamp(24px,5vw,40px)" }}>
                 {formState === "success" ? (
                   <div style={{ textAlign: "center", padding: "32px 8px" }}>
@@ -717,7 +685,7 @@ export default function Home() {
                     </div>
                     <p style={{ fontSize: "1.05rem", fontWeight: 700, color: G.dark, marginBottom: "8px" }}>상담 신청이 접수되었습니다</p>
                     <p style={{ fontSize: ".85rem", color: G.muted, lineHeight: "1.8" }}>담당자가 확인 후 24시간 내 연락드리겠습니다.<br />감사합니다. — 신우아이앤씨</p>
-                    <button type="button" onClick={() => setFormState("idle")} className="btn-line" style={{ marginTop: "24px" }}>추가 문의하기</button>
+                    <button type="button" onClick={() => setFormState("idle")} className="btn btn--line" style={{ marginTop: "24px" }}>추가 문의하기</button>
                   </div>
                 ) : (
                 <form className="space-y-4" onSubmit={submitContact}>
@@ -738,7 +706,7 @@ export default function Home() {
                   {formState === "error" && (
                     <div style={{ padding: "14px 16px", borderRadius: "12px", background: "#fdf2f2", border: "1px solid #f3d6d6", fontSize: ".8rem", color: "#8c3a3a", lineHeight: "1.7" }}>
                       {formError}<br />
-                      번거로우시면 <a href={`tel:${DEFAULT_PHONE.replace(/[^0-9]/g, "")}`} style={{ fontWeight: 700, textDecoration: "underline" }}>{DEFAULT_PHONE}</a> 로 연락 주시면 바로 상담 도와드리겠습니다.
+                      번거로우시면 <a href={telHref} style={{ fontWeight: 700, textDecoration: "underline" }}>{phone}</a> 로 연락 주시면 바로 상담 도와드리겠습니다.
                     </div>
                   )}
 
@@ -750,12 +718,9 @@ export default function Home() {
                 )}
               </div>
 
-              {/* 카카오톡 채널 버튼 (설정된 경우) */}
               {company?.kakao_channel && (
                 <a href={company.kakao_channel} target="_blank" rel="noopener noreferrer"
-                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginTop: "12px", padding: "14px", borderRadius: "12px", background: "#fee500", color: "#3c1e1e", fontWeight: 700, fontSize: ".85rem", textDecoration: "none", transition: "opacity .2s" }}
-                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.opacity = ".85"}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.opacity = "1"}>
+                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginTop: "12px", padding: "14px", borderRadius: "12px", background: "#fee500", color: "#3c1e1e", fontWeight: 700, fontSize: ".85rem", textDecoration: "none" }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="#3c1e1e"><path d="M12 3C6.48 3 2 6.92 2 11.75c0 3.04 1.76 5.7 4.4 7.3-.15.54-.54 1.96-.63 2.27-.1.37.14.37.29.27.12-.08 1.9-1.29 2.68-1.82.73.1 1.48.16 2.26.16 5.52 0 10-3.92 10-8.75C22 6.92 17.52 3 12 3z"/></svg>
                   카카오톡으로 상담하기
                 </a>
@@ -765,29 +730,29 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── FOOTER ─── */}
-      <footer style={{ background: G.dark, padding: "clamp(40px,7vw,64px) clamp(20px,5vw,48px)", color: "rgba(255,255,255,0.5)" }}>
-        <div className="max-w-7xl mx-auto">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "40px", marginBottom: "40px", paddingBottom: "40px", borderBottom: "1px solid rgba(184,147,90,0.15)" }}>
+      {/* ═══════════════ FOOTER ═══════════════ */}
+      <footer className="foot">
+        <div className="shell">
+          <div className="foot__top">
             <div>
-              <div style={{ fontSize: ".85rem", fontWeight: 700, color: G.gold, letterSpacing: "2px", marginBottom: "4px" }}>◇ SINWOO Inc. — 신우아이앤씨</div>
-              <div style={{ fontSize: ".7rem", color: "rgba(255,255,255,0.3)", letterSpacing: "1px" }}>Above &amp; Beyond · 전문 부동산 솔루션 프로바이더</div>
+              <div style={{ fontSize: ".6rem", fontWeight: 800, letterSpacing: "3px", color: G.gold2, textTransform: "uppercase" }}>SINWOO INC.</div>
+              <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#fff", marginTop: "2px" }}>주식회사 신우아이앤씨</div>
+              <div style={{ fontSize: ".78rem", color: "rgba(255,255,255,0.45)", marginTop: "6px" }}>Above &amp; Beyond · 부동산 개발 · 분양대행 · 컨설팅 · PM</div>
             </div>
-            <div style={{ display: "flex", gap: "32px", flexWrap: "wrap" }}>
-              {[["#about","회사소개"],["#business","서비스"],["#process","프로세스"],["#portfolio","실적"],["#contact","상담신청"]].map(([h,l],i) => (
-                <a key={i} href={h} style={{ fontSize: ".72rem", color: "rgba(255,255,255,0.4)", letterSpacing: "1px", transition: "color .3s" }}
-                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = G.gold}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.4)"}>{l}</a>
+            <nav className="foot__links" aria-label="바로가기">
+              {[["#about","회사소개"],["#business","사업영역"],["#process","프로세스"],["#portfolio","실적"],["#contact","문의"]].map(([h,l],i) => (
+                <a key={i} href={h}>{l}</a>
               ))}
-            </div>
+              {COMPANY_PROFILE_PDF && <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME}>지명원 ↓</a>}
+            </nav>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "16px", fontSize: ".68rem", color: "rgba(255,255,255,0.25)" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
-              <span>대표전화 {DEFAULT_PHONE}</span>
+          <div className="foot__bot">
+            <div>
+              <span>대표 임중용</span>
               <span>사업자등록번호 192-88-02038</span>
               <span>법인등록번호 110111-7898799</span>
-              <span>대표 임중용</span>
               <span>서울특별시 강서구 마곡중앙6로 45 리더스퀘어마곡 6층</span>
+              <span>TEL {phone}</span>
             </div>
             <div>©{new Date().getFullYear()} 주식회사 신우아이앤씨. All rights reserved.</div>
           </div>
@@ -795,29 +760,25 @@ export default function Home() {
       </footer>
 
       {/* ─── 모바일 전화 바로걸기 ─── */}
-      {(
-        <a
-          href={`tel:${(company?.phone || DEFAULT_PHONE).replace(/[^0-9]/g, "")}`}
-          className="md:hidden"
-          style={{
-            position: "fixed", bottom: "88px", right: "28px", zIndex: 99,
-            width: "48px", height: "48px", borderRadius: "50%",
-            background: G.dark, color: "#fff", border: "none",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            textDecoration: "none",
-            transition: "opacity .4s, transform .4s",
-            opacity: showTop ? 1 : 0,
-            transform: showTop ? "translateY(0) scale(1)" : "translateY(16px) scale(0.85)",
-            pointerEvents: showTop ? "auto" : "none",
-          }}
-          aria-label="전화 바로걸기"
-        >
-          <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-            <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.64A2 2 0 012 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" />
-          </svg>
-        </a>
-      )}
+      <a
+        href={telHref}
+        className="md:hidden"
+        style={{
+          position: "fixed", bottom: "88px", right: "28px", zIndex: 99,
+          width: "48px", height: "48px", borderRadius: "50%",
+          background: G.dark, color: "#fff", border: "none",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          textDecoration: "none",
+          transition: "opacity .4s, transform .4s",
+          opacity: showTop ? 1 : 0,
+          transform: showTop ? "translateY(0) scale(1)" : "translateY(16px) scale(0.85)",
+          pointerEvents: showTop ? "auto" : "none",
+        }}
+        aria-label="전화 바로걸기"
+      >
+        <Ico d={icons.phone} size={20} />
+      </a>
 
       {/* ─── SCROLL TO TOP ─── */}
       <button
@@ -829,13 +790,11 @@ export default function Home() {
           background: G.dark, color: "#fff", border: "none",
           boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-          transition: "opacity .4s, transform .4s, box-shadow .3s",
+          transition: "opacity .4s, transform .4s",
           opacity: showTop ? 1 : 0,
           transform: showTop ? "translateY(0) scale(1)" : "translateY(16px) scale(0.85)",
           pointerEvents: showTop ? "auto" : "none",
         }}
-        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "translateY(-4px) scale(1.08)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 14px 32px rgba(0,0,0,0.32)"; }}
-        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = showTop ? "translateY(0) scale(1)" : "translateY(16px) scale(0.85)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 8px 24px rgba(0,0,0,0.25)"; }}
       >
         <Ico d={icons.chevronUp} size={20} />
       </button>

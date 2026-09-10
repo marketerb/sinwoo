@@ -43,3 +43,6 @@ next-env.d.ts
 # Windows 시스템 파일
 desktop.ini
 Thumbs.db
+
+# maplibre 워커 — scripts/copy-maplibre-worker.mjs 가 predev/prebuild 에서 복사
+/public/vendor/maplibre/
