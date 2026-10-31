@@ -44,11 +44,11 @@ export const REGION_META: Record<string, { x: number; y: number; areas?: string 
 export const REGIONS = Object.keys(REGION_META);
 
 /* 지명원(회사소개서) 기준 32개 현장 — DB가 비어 있거나 연결 전일 때의 기본값이자 초기 데이터 */
-const SEED_ROWS: [number, string, string, boolean?][] = [
+const SEED_ROWS: [number, string, string][] = [
   [2026, "힐스테이트 회룡역파크뷰", "경기"],
-  [2025, "동작구 보라매 파르크힐", "서울", true],
-  [2025, "이문 아이파크자이 3단지", "서울", true],
-  [2025, "천안 힐스테이트 두정역", "충남", true],
+  [2025, "동작구 보라매 파르크힐", "서울"],
+  [2025, "이문 아이파크자이 3단지", "서울"],
+  [2025, "천안 힐스테이트 두정역", "충남"],
   [2024, "이수 헤리드", "서울"],
   [2024, "신광교 클라우드시티", "경기"],
   [2024, "신길 AK 푸르지오", "서울"],
@@ -79,13 +79,14 @@ const SEED_ROWS: [number, string, string, boolean?][] = [
   [2015, "안강프라이빗타워", "서울"],
 ];
 
-export const SEED_PORTFOLIOS: Portfolio[] = SEED_ROWS.map(([year, title, region, soldOut], i) => ({
+/* 2025년 이전(2025 포함) 현장은 모두 완판 */
+export const SEED_PORTFOLIOS: Portfolio[] = SEED_ROWS.map(([year, title, region], i) => ({
   title,
   year,
   region,
   location: region,
   status: "완료",
-  sold_out: !!soldOut,
+  sold_out: year <= 2025,
   is_visible: true,
   sort_order: i,
 }));
