@@ -449,6 +449,10 @@ html.intro-pending .hero__in > * { opacity: 0; transform: translateY(18px); }
 .map-row { padding: 15px 0; border-bottom: 1px solid rgba(0,0,0,0.06); }
 .map-row:first-child { padding-top: 0; }
 .map-row:last-child { border-bottom: none; padding-bottom: 0; }
+.map-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; padding-top: 15px; }
+.map-mini-item { min-width: 0; }
+.map-mini-item .map-row-sites { line-height: 1.45; }
+.map-row:last-child { border-bottom: 1px solid rgba(0,0,0,0.06); padding-bottom: 15px; }
 .map-row-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
 .map-row-name { font-size: 1rem; font-weight: 800; color: var(--dark); letter-spacing: -0.3px; }
 .map-row-count { font-size: .72rem; font-weight: 800; color: var(--gold); background: var(--gold-pale); border: 1px solid rgba(184,147,90,0.22); border-radius: 100px; padding: 2px 9px; line-height: 1.5; }

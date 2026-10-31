@@ -529,7 +529,7 @@ export default function Home() {
               </div>
 
               <div className="map-list">
-                {regions.map((r) => {
+                {regions.filter(r => r.count > 1).map((r) => {
                   const rest = r.count - r.sites.length;
                   return (
                     <div key={r.name} className="map-row">
@@ -545,6 +545,17 @@ export default function Home() {
                     </div>
                   );
                 })}
+                <div className="map-mini">
+                  {regions.filter(r => r.count === 1).map((r) => (
+                    <div key={r.name} className="map-mini-item">
+                      <div className="map-row-top" style={{ marginBottom: "3px" }}>
+                        <span className="map-row-name" style={{ fontSize: ".92rem" }}>{r.name}</span>
+                        <span className="map-row-count">1<em>건</em></span>
+                      </div>
+                      <p className="map-row-sites">{r.sites[0]}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -631,15 +642,6 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="cc-card" style={{ background: "#fff" }}>
-                  <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mail} size={20} /></div>
-                  <div>
-                    <div className="cc-label">Email</div>
-                    <a href={`mailto:${company?.email || "sinwooinc2014@naver.com"}`} className="cc-val" style={{ textDecoration: "none" }}>
-                      {company?.email || "sinwooinc2014@naver.com"}
-                    </a>
-                  </div>
-                </div>
-                <div className="cc-card" style={{ background: "#fff" }}>
                   <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mapPin} size={20} /></div>
                   <div>
                     <div className="cc-label">Location</div>
@@ -694,9 +696,10 @@ export default function Home() {
                   </div>
                 ) : (
                 <form className="space-y-4" onSubmit={submitContact}>
-                  <div><label className="form-label">성함 / 회사명</label><input name="name" type="text" className="form-input" placeholder="예) ○○건설 홍길동 부장" required /></div>
-                  <div><label className="form-label">연락처</label><input name="phone" type="tel" className="form-input" placeholder="010-0000-0000" required /></div>
-                  <div><label className="form-label">이메일</label><input name="email" type="email" className="form-input" placeholder="example@company.com" /></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div><label className="form-label">성함 / 회사명</label><input name="name" type="text" className="form-input" placeholder="예) ○○건설 홍길동 부장" required /></div>
+                    <div><label className="form-label">연락처</label><input name="phone" type="tel" className="form-input" placeholder="010-0000-0000" required /></div>
+                  </div>
                   <div>
                     <label className="form-label">관심 서비스</label>
                     <select name="subject" className="form-input" style={{ appearance: "none" }}>
