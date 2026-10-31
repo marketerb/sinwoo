@@ -76,7 +76,7 @@ const SCOPES = [
     desc: "사업기획 · 인허가 · 분양 · 준공 이후 관리까지 프로젝트의 일정과 리스크를 통합 관리해 사업의 시작과 끝을 책임집니다.",
     flow: ["사업지 선정 · 사업기획 · 인허가 지원", "분양 · 시공 단계 일정 및 리스크 관리", "준공 · 입주 · 사후관리"],
     tags: ["사업기획", "인허가", "분양", "사후관리"],
-    metricLabel: "수행 현장", metric: "32 Projects",
+    metricLabel: "수행 현장", metric: "35 Projects",
   },
 ];
 
@@ -90,9 +90,9 @@ const PROCESS = [
   { step: "06", title: "분양운영 · 계약", sub: "청약 · 계약 · 고객관리", desc: "청약과 분양 상담, 계약 체결과 고객관리까지 현장 운영 전반을 책임집니다.", items: ["청약 · 분양 상담", "계약 체결", "입주 고객 관리"] },
 ];
 
-/* 지명원(회사소개서) 기준 진행 현장 — 최신 연도 우선 · 총 32개 현장 */
+/* 지명원(회사소개서) 기준 진행 현장 — 최신 연도 우선 · 총 35개 현장 */
 const timelineGroups: { year: string; items: { name: string }[] }[] = [
-  { year: "2026", items: [{ name: "힐스테이트 회룡역파크뷰" }] },
+  { year: "2026", items: [{ name: "보타닉 세운명동 호텔" }, { name: "힐스테이트 회룡역파크뷰" }, { name: "대전 에테르 스위첸" }, { name: "영종도 SK뷰 오피스텔" }] },
   { year: "2025", items: [{ name: "동작구 보라매 파르크힐" }, { name: "이문 아이파크자이 3단지" }, { name: "천안 힐스테이트 두정역" }] },
   { year: "2024", items: [{ name: "이수 헤리드" }, { name: "신광교 클라우드시티" }, { name: "신길 AK 푸르지오" }] },
   { year: "2023", items: [{ name: "상도 푸르지오 클라베뉴" }, { name: "한화 포레나 인천학익" }, { name: "오산 세마 현대프리미어 캠퍼스" }] },
@@ -111,15 +111,16 @@ const milestones = [
   { year: "2015", month: "04", title: "하이앤드컴퍼니 설립", desc: "부동산 개발·분양대행 사업 개시" },
   { year: "2017", month: "02", title: "하이앤드컴퍼니 법인변경", desc: "사업 영역 확장 및 조직 재편" },
   { year: "2021", month: "06", title: "주식회사 신우아이앤씨 설립", desc: "현 법인 출범 · 마곡 본사" },
-  { year: "현재", month: "",   title: "누적 32개 현장 수행", desc: "전국 7개 시·도 · 11,000세대·실" },
+  { year: "현재", month: "",   title: "누적 35개 현장 수행", desc: "전국 8개 시·도 · 11,000세대·실" },
 ];
 
-/* 지역별 실적 분포 — 지명원 32개 현장 집계 (x·y는 지도 SVG 좌표) */
+/* 지역별 실적 분포 — 지명원 35개 현장 집계 (x·y는 지도 SVG 좌표) */
 const regions: { name: string; count: number; x: number; y: number; areas?: string; sites: string[] }[] = [
-  { name: "서울", count: 14, x: 133, y: 100, areas: "강서 · 동작 · 영등포 · 동대문 · 금천", sites: ["마곡 르웨스트", "상도 푸르지오 클라베뉴", "이문 아이파크자이 3단지"] },
+  { name: "서울", count: 15, x: 133, y: 100, areas: "강서 · 동작 · 영등포 · 동대문 · 금천 · 중구", sites: ["마곡 르웨스트", "보타닉 세운명동 호텔", "이문 아이파크자이 3단지"] },
   { name: "경기", count: 9, x: 162, y: 142, areas: "시흥 · 화성 · 김포 · 고양 · 오산 · 용인 · 의정부", sites: ["신광교 클라우드시티", "오산 세마 현대프리미어 캠퍼스", "지축 아쿠아테라스몰"] },
-  { name: "인천", count: 5, x: 92, y: 126, areas: "미추홀 · 남동 · 동구 · 중구(영종)", sites: ["한화 포레나 인천학익", "인하대 헤리움 메트로타워", "송림센트럴타워"] },
+  { name: "인천", count: 6, x: 92, y: 126, areas: "미추홀 · 남동 · 동구 · 중구(영종)", sites: ["한화 포레나 인천학익", "영종도 SK뷰 오피스텔", "인하대 헤리움 메트로타워"] },
   { name: "충남", count: 1, x: 145, y: 190, sites: ["천안 힐스테이트 두정역"] },
+  { name: "대전", count: 1, x: 175, y: 205, sites: ["대전 에테르 스위첸"] },
   { name: "충북", count: 1, x: 200, y: 175, sites: ["충북혁신도시 밀라움"] },
   { name: "경북", count: 1, x: 348, y: 274, sites: ["포항 아이파크"] },
   { name: "부산", count: 1, x: 322, y: 372, sites: ["해운대 뷰띠크테라스 호텔"] },
@@ -180,8 +181,8 @@ export default function Home() {
   const animateCounts = useCallback(() => {
     if (countsStarted.current) return;
     countsStarted.current = true;
-    /* 지명원 기준: 2015~2026 진행 프로젝트 32건, 확인 가능 분양 세대·실 11,000+ */
-    const targets = { y: 11, p: 32, u: 11000, b: 6 };
+    /* 지명원 기준: 2015~2026 진행 프로젝트 35건, 확인 가능 분양 세대·실 11,000+ */
+    const targets = { y: 11, p: 35, u: 11000, b: 6 };
     const dur = 1400, start = performance.now();
     const tick = (now: number) => {
       const p = Math.min((now - start) / dur, 1);
@@ -264,7 +265,7 @@ export default function Home() {
           </p>
           <div className="hero__cta">
             <a href="#contact" className="btn btn--white">사업 문의하기</a>
-            <a href="#portfolio" className="btn btn--ghost">실적 32건 보기</a>
+            <a href="#portfolio" className="btn btn--ghost">실적 35건 보기</a>
             {COMPANY_PROFILE_PDF && (
               <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME} className="btn btn--ghost">
                 지명원 내려받기
@@ -324,7 +325,7 @@ export default function Home() {
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { icon: icons.layers, title: "맞춤형 전략", desc: "프로젝트별 최적 전략과 이용기획" },
-                  { icon: icons.award,  title: "풍부한 경험", desc: "11년 32건 성공 프로젝트 노하우" },
+                  { icon: icons.award,  title: "풍부한 경험", desc: "11년 35건 성공 프로젝트 노하우" },
                   { icon: icons.share,  title: "전문 네트워크", desc: "건설사·시행사 전문 협력 네트워크" },
                   { icon: icons.chat,   title: "커뮤니케이션", desc: "신속한 소통으로 프로젝트 가속화" },
                 ].map((item, i) => (
@@ -338,7 +339,7 @@ export default function Home() {
               <div style={{ marginTop: "12px", padding: "24px 26px", background: G.dark, color: "#fff", borderRadius: "16px" }}>
                 <div style={{ fontSize: ".66rem", letterSpacing: "2.5px", color: G.gold2, textTransform: "uppercase", fontWeight: 700, marginBottom: "12px" }}>Why SINWOO?</div>
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "8px", fontSize: ".85rem", color: "rgba(255,255,255,.82)" }}>
-                  {["11년 분양대행 전문 경험", "32건 성공 프로젝트 실적", "6개 전문 영업본부 보유", "대형 건설 브랜드 협력 이력", "성공 분양 100% 목표의식"].map((t, i) => (
+                  {["11년 분양대행 전문 경험", "35건 성공 프로젝트 실적", "6개 전문 영업본부 보유", "대형 건설 브랜드 협력 이력", "성공 분양 100% 목표의식"].map((t, i) => (
                     <li key={i} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                       <span style={{ width: 16, height: 16, borderRadius: "50%", background: "rgba(212,173,110,.18)", color: G.gold2, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -489,10 +490,10 @@ export default function Home() {
             <div>
               <p className="eyebrow">Track Record</p>
               <h2 className="h-section">프로젝트 현황</h2>
-              <p className="lede">전국 7개 시·도에서 32개 현장을 수행했습니다. 수도권을 중심으로 충청 · 영남까지 이어집니다.</p>
+              <p className="lede">전국 8개 시·도에서 35개 현장을 수행했습니다. 수도권을 중심으로 충청 · 영남까지 이어집니다.</p>
             </div>
             <div className="num" style={{ fontSize: "clamp(56px,7vw,100px)", fontWeight: 200, letterSpacing: "-.04em", lineHeight: 1, color: G.dark }}>
-              32<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: ".1em", fontWeight: 600, marginLeft: "8px" }}>PROJECTS</span>
+              35<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: ".1em", fontWeight: 600, marginLeft: "8px" }}>PROJECTS</span>
             </div>
           </div>
 
@@ -501,7 +502,7 @@ export default function Home() {
             <div className="map-head">
               <div>
                 <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", marginBottom: "6px", fontWeight: 700 }}>Nationwide Coverage</div>
-                <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>전국 7개 시·도, 32개 현장</p>
+                <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>전국 8개 시·도, 35개 현장</p>
               </div>
               <p style={{ fontSize: ".78rem", color: G.muted }}>원이 클수록 수행 현장이 많은 지역입니다</p>
             </div>
@@ -534,7 +535,7 @@ export default function Home() {
               </div>
 
               <div className="map-list">
-                {regions.map((r) => {
+                {regions.filter(r => r.count > 1).map((r) => {
                   const rest = r.count - r.sites.length;
                   return (
                     <div key={r.name} className="map-row">
@@ -550,6 +551,17 @@ export default function Home() {
                     </div>
                   );
                 })}
+                <div className="map-mini">
+                  {regions.filter(r => r.count === 1).map((r) => (
+                    <div key={r.name} className="map-mini-item">
+                      <div className="map-row-top" style={{ marginBottom: "3px" }}>
+                        <span className="map-row-name" style={{ fontSize: ".92rem" }}>{r.name}</span>
+                        <span className="map-row-count">1<em>건</em></span>
+                      </div>
+                      <p className="map-row-sites">{r.sites[0]}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -626,15 +638,6 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="cc-card" style={{ background: "#fff" }}>
-                  <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mail} size={20} /></div>
-                  <div>
-                    <div className="cc-label">Email</div>
-                    <a href={`mailto:${company?.email || "sinwooinc2014@naver.com"}`} className="cc-val" style={{ textDecoration: "none" }}>
-                      {company?.email || "sinwooinc2014@naver.com"}
-                    </a>
-                  </div>
-                </div>
-                <div className="cc-card" style={{ background: "#fff" }}>
                   <div className="cc-icon" style={{ color: G.dark }}><Ico d={icons.mapPin} size={20} /></div>
                   <div>
                     <div className="cc-label">Location</div>
@@ -689,9 +692,10 @@ export default function Home() {
                   </div>
                 ) : (
                 <form className="space-y-4" onSubmit={submitContact}>
-                  <div><label className="form-label">성함 / 회사명</label><input name="name" type="text" className="form-input" placeholder="예) ○○건설 홍길동 부장" required /></div>
-                  <div><label className="form-label">연락처</label><input name="phone" type="tel" className="form-input" placeholder="010-0000-0000" required /></div>
-                  <div><label className="form-label">이메일</label><input name="email" type="email" className="form-input" placeholder="example@company.com" /></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div><label className="form-label">성함 / 회사명</label><input name="name" type="text" className="form-input" placeholder="예) ○○건설 홍길동 부장" required /></div>
+                    <div><label className="form-label">연락처</label><input name="phone" type="tel" className="form-input" placeholder="010-0000-0000" required /></div>
+                  </div>
                   <div>
                     <label className="form-label">관심 서비스</label>
                     <select name="subject" className="form-input" style={{ appearance: "none" }}>
