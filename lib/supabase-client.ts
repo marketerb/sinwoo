@@ -11,16 +11,8 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
 // Types
-export interface Portfolio {
-  id?: string;
-  title: string;
-  description: string;
-  location: string;
-  status: string;
-  image_url: string;
-  created_at?: string;
-  updated_at?: string;
-}
+export type { Portfolio } from "./portfolio";
+import type { Portfolio } from "./portfolio";
 
 export interface History {
   id?: string;
@@ -51,6 +43,8 @@ export async function getPortfolios() {
   const { data, error } = await supabase
     .from("portfolios")
     .select("*")
+    .order("year", { ascending: false, nullsFirst: false })
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;

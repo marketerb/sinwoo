@@ -5,6 +5,7 @@ import HeroIntro from "./components/HeroIntro";
 import { COMPANY_PROFILE_PDF, COMPANY_PROFILE_FILENAME, DEFAULT_PHONE } from "./config";
 import { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
+import { Portfolio, SEED_PORTFOLIOS, visiblePortfolios, groupByYear, groupByRegion, saleBadge } from "@/lib/portfolio";
 
 /* 마곡 3D 지도는 데스크톱·WebGL 환경에서만 필요하므로 클라이언트에서 지연 로드한다 */
 const HeroMap = dynamic(() => import("./components/HeroMap"), { ssr: false });
@@ -76,7 +77,7 @@ const SCOPES = [
     desc: "사업기획 · 인허가 · 분양 · 준공 이후 관리까지 프로젝트의 일정과 리스크를 통합 관리해 사업의 시작과 끝을 책임집니다.",
     flow: ["사업지 선정 · 사업기획 · 인허가 지원", "분양 · 시공 단계 일정 및 리스크 관리", "준공 · 입주 · 사후관리"],
     tags: ["사업기획", "인허가", "분양", "사후관리"],
-    metricLabel: "수행 현장", metric: "32 Projects",
+    metricLabel: "수행 현장", metric: "{P} Projects",
   },
 ];
 
@@ -90,41 +91,13 @@ const PROCESS = [
   { step: "06", title: "분양운영 · 계약", sub: "청약 · 계약 · 고객관리", desc: "청약과 분양 상담, 계약 체결과 고객관리까지 현장 운영 전반을 책임집니다.", items: ["청약 · 분양 상담", "계약 체결", "입주 고객 관리"] },
 ];
 
-/* 지명원(회사소개서) 기준 진행 현장 — 최신 연도 우선 · 총 32개 현장 */
-const timelineGroups: { year: string; items: { name: string }[] }[] = [
-  { year: "2026", items: [{ name: "힐스테이트 회룡역파크뷰" }] },
-  { year: "2025", items: [{ name: "동작구 보라매 파르크힐" }, { name: "이문 아이파크자이 3단지" }, { name: "천안 힐스테이트 두정역" }] },
-  { year: "2024", items: [{ name: "이수 헤리드" }, { name: "신광교 클라우드시티" }, { name: "신길 AK 푸르지오" }] },
-  { year: "2023", items: [{ name: "상도 푸르지오 클라베뉴" }, { name: "한화 포레나 인천학익" }, { name: "오산 세마 현대프리미어 캠퍼스" }] },
-  { year: "2022", items: [{ name: "지축 아쿠아테라스몰" }, { name: "포항 아이파크" }] },
-  { year: "2021", items: [{ name: "마곡 르웨스트" }, { name: "마곡 그랑시엘" }] },
-  { year: "2020", items: [{ name: "블루원 주차타워" }] },
-  { year: "2019", items: [{ name: "김포 상미공단 센트럴 팩토리움" }, { name: "송림센트럴타워" }] },
-  { year: "2018", items: [{ name: "마곡지구 매그넘793" }, { name: "마곡 M타워" }] },
-  { year: "2017", items: [{ name: "해운대 뷰띠크테라스 호텔" }, { name: "인하대 헤리움 메트로타워" }, { name: "영종도 스카이파크리움" }] },
-  { year: "2016", items: [{ name: "가산 경우 유미어스" }, { name: "에이스네스트빌" }, { name: "충북혁신도시 밀라움" }, { name: "마곡 문영퀸즈파크10" }, { name: "마곡 문영퀸즈파크9" }, { name: "배곧 힘찬헤리움2" }] },
-  { year: "2015", items: [{ name: "배곧 힘찬헤리움1" }, { name: "마곡 프라이빗 타워2" }, { name: "동탄마크폴리스" }, { name: "안강프라이빗타워" }] },
-];
-
 /* 회사 연혁 — 지명원 기준 법인 이력 */
 const milestones = [
   { year: "2015", month: "04", title: "하이앤드컴퍼니 설립", desc: "부동산 개발·분양대행 사업 개시" },
   { year: "2017", month: "02", title: "하이앤드컴퍼니 법인변경", desc: "사업 영역 확장 및 조직 재편" },
   { year: "2021", month: "06", title: "주식회사 신우아이앤씨 설립", desc: "현 법인 출범 · 마곡 본사" },
-  { year: "현재", month: "",   title: "누적 32개 현장 수행", desc: "전국 7개 시·도 · 11,000세대·실" },
+  { year: "현재", month: "",   title: "누적 {P}개 현장 수행", desc: "전국 {R}개 시·도 · 11,000세대·실" },
 ];
-
-/* 지역별 실적 분포 — 지명원 32개 현장 집계 (x·y는 지도 SVG 좌표) */
-const regions: { name: string; count: number; x: number; y: number; areas?: string; sites: string[] }[] = [
-  { name: "서울", count: 14, x: 133, y: 100, areas: "강서 · 동작 · 영등포 · 동대문 · 금천", sites: ["마곡 르웨스트", "상도 푸르지오 클라베뉴", "이문 아이파크자이 3단지"] },
-  { name: "경기", count: 9, x: 162, y: 142, areas: "시흥 · 화성 · 김포 · 고양 · 오산 · 용인 · 의정부", sites: ["신광교 클라우드시티", "오산 세마 현대프리미어 캠퍼스", "지축 아쿠아테라스몰"] },
-  { name: "인천", count: 5, x: 92, y: 126, areas: "미추홀 · 남동 · 동구 · 중구(영종)", sites: ["한화 포레나 인천학익", "인하대 헤리움 메트로타워", "송림센트럴타워"] },
-  { name: "충남", count: 1, x: 145, y: 190, sites: ["천안 힐스테이트 두정역"] },
-  { name: "충북", count: 1, x: 200, y: 175, sites: ["충북혁신도시 밀라움"] },
-  { name: "경북", count: 1, x: 348, y: 274, sites: ["포항 아이파크"] },
-  { name: "부산", count: 1, x: 322, y: 372, sites: ["해운대 뷰띠크테라스 호텔"] },
-];
-const maxRegion = Math.max(...regions.map(r => r.count));
 
 const BRANDS = ["힐스테이트", "아이파크", "자이 Xi", "푸르지오", "한화 포레나", "두산위브", "힘찬건설", "문영건설", "현대 프리미어캠퍼스", "마크폴리스"];
 
@@ -140,6 +113,8 @@ export default function Home() {
   /* 상담 신청 폼 상태 */
   const [formState, setFormState] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [formError, setFormError] = useState("");
+  /* 분양실적 — 대시보드(DB) 데이터, 연결 전이거나 비어 있으면 지명원 기준 기본값 */
+  const [projects, setProjects] = useState<Portfolio[]>(() => visiblePortfolios(SEED_PORTFOLIOS));
 
   useEffect(() => {
     let alive = true;
@@ -147,6 +122,15 @@ export default function Home() {
       try {
         const res = await fetch("/api/company");
         if (res.ok && alive) setCompany(await res.json());
+      } catch { }
+    })();
+    (async () => {
+      try {
+        const res = await fetch("/api/portfolios");
+        if (!res.ok) return;
+        const data: Portfolio[] = await res.json();
+        const list = Array.isArray(data) ? visiblePortfolios(data) : [];
+        if (alive && list.length) setProjects(list);
       } catch { }
     })();
     return () => { alive = false; };
@@ -180,13 +164,13 @@ export default function Home() {
   const animateCounts = useCallback(() => {
     if (countsStarted.current) return;
     countsStarted.current = true;
-    /* 지명원 기준: 2015~2026 진행 프로젝트 32건, 확인 가능 분양 세대·실 11,000+ */
-    const targets = { y: 11, p: 32, u: 11000, b: 6 };
+    /* 지명원 기준: 확인 가능 분양 세대·실 11,000+ · 프로젝트 수는 실적 데이터 기준(p는 진행률) */
+    const targets = { y: 11, p: 1, u: 11000, b: 6 };
     const dur = 1400, start = performance.now();
     const tick = (now: number) => {
       const p = Math.min((now - start) / dur, 1);
       const e = 1 - Math.pow(1 - p, 3);
-      setCounts({ y: Math.round(e * targets.y), p: Math.round(e * targets.p), u: Math.round(e * targets.u), b: Math.round(e * targets.b) });
+      setCounts({ y: Math.round(e * targets.y), p: e, u: Math.round(e * targets.u), b: Math.round(e * targets.b) });
       if (p < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -230,6 +214,16 @@ export default function Home() {
   const phone = company?.phone || DEFAULT_PHONE;
   const telHref = `tel:${phone.replace(/[^0-9]/g, "")}`;
   const cur = SCOPES[scope];
+
+  /* 실적 집계 — 건수 · 지역 · 연도별 · 완판 */
+  const total = projects.length;
+  const regions = groupByRegion(projects);
+  const maxRegion = Math.max(1, ...regions.map(r => r.count));
+  const timelineGroups = groupByYear(projects);
+  const soldOutCount = projects.filter(p => p.sold_out).length;
+  const firstYear = timelineGroups.length ? timelineGroups[timelineGroups.length - 1].year : 2015;
+  const lastYear = timelineGroups.length ? timelineGroups[0].year : 2026;
+  const fill = (t: string) => t.replace("{P}", String(total)).replace("{R}", String(regions.length));
   const st = PROCESS[step];
 
   return (
@@ -264,7 +258,7 @@ export default function Home() {
           </p>
           <div className="hero__cta">
             <a href="#contact" className="btn btn--white">사업 문의하기</a>
-            <a href="#portfolio" className="btn btn--ghost">실적 32건 보기</a>
+            <a href="#portfolio" className="btn btn--ghost">실적 {total}건 보기</a>
             {COMPANY_PROFILE_PDF && (
               <a href={COMPANY_PROFILE_PDF} download={COMPANY_PROFILE_FILENAME} className="btn btn--ghost">
                 지명원 내려받기
@@ -275,7 +269,7 @@ export default function Home() {
 
           <dl className="hero__stats num">
             <div><dt>업력</dt><dd>{counts.y}<small>년+</small></dd></div>
-            <div><dt>누적 프로젝트</dt><dd>{counts.p}<small>건</small></dd></div>
+            <div><dt>누적 프로젝트</dt><dd>{Math.round(counts.p * total)}<small>건</small></dd></div>
             <div><dt>분양 세대 · 실</dt><dd>{counts.u.toLocaleString()}<small>+</small></dd></div>
             <div><dt>전문 영업본부</dt><dd>{counts.b}<small>개</small></dd></div>
           </dl>
@@ -324,7 +318,7 @@ export default function Home() {
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { icon: icons.layers, title: "맞춤형 전략", desc: "프로젝트별 최적 전략과 이용기획" },
-                  { icon: icons.award,  title: "풍부한 경험", desc: "11년 32건 성공 프로젝트 노하우" },
+                  { icon: icons.award,  title: "풍부한 경험", desc: `11년 ${total}건 성공 프로젝트 노하우` },
                   { icon: icons.share,  title: "전문 네트워크", desc: "건설사·시행사 전문 협력 네트워크" },
                   { icon: icons.chat,   title: "커뮤니케이션", desc: "신속한 소통으로 프로젝트 가속화" },
                 ].map((item, i) => (
@@ -338,7 +332,7 @@ export default function Home() {
               <div style={{ marginTop: "12px", padding: "24px 26px", background: G.dark, color: "#fff", borderRadius: "16px" }}>
                 <div style={{ fontSize: ".66rem", letterSpacing: "2.5px", color: G.gold2, textTransform: "uppercase", fontWeight: 700, marginBottom: "12px" }}>Why SINWOO?</div>
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "8px", fontSize: ".85rem", color: "rgba(255,255,255,.82)" }}>
-                  {["11년 분양대행 전문 경험", "32건 성공 프로젝트 실적", "6개 전문 영업본부 보유", "대형 건설 브랜드 협력 이력", "성공 분양 100% 목표의식"].map((t, i) => (
+                  {["11년 분양대행 전문 경험", `${total}건 성공 프로젝트 실적`, "6개 전문 영업본부 보유", "대형 건설 브랜드 협력 이력", "성공 분양 100% 목표의식"].map((t, i) => (
                     <li key={i} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                       <span style={{ width: 16, height: 16, borderRadius: "50%", background: "rgba(212,173,110,.18)", color: G.gold2, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -380,8 +374,8 @@ export default function Home() {
                 <div key={i} className={`history-item${i === milestones.length - 1 ? " history-item-now" : ""}`}>
                   <div className="history-dot" />
                   <div className="history-year">{m.year}{m.month && <span>.{m.month}</span>}</div>
-                  <div className="history-title">{m.title}</div>
-                  <div className="history-desc">{m.desc}</div>
+                  <div className="history-title">{fill(m.title)}</div>
+                  <div className="history-desc">{fill(m.desc)}</div>
                 </div>
               ))}
             </div>
@@ -418,7 +412,7 @@ export default function Home() {
                   {cur.flow.map((f, k) => <li key={k}><b>{String(k + 1).padStart(2, "0")}</b><span>{f}</span></li>)}
                 </ol>
                 <div className="scope__tags">{cur.tags.map((t, k) => <span key={k}>{t}</span>)}</div>
-                <div className="scope__metric"><span>{cur.metricLabel}</span><b>{cur.metric}</b></div>
+                <div className="scope__metric"><span>{cur.metricLabel}</span><b>{fill(cur.metric)}</b></div>
               </div>
             </div>
           </div>
@@ -489,10 +483,11 @@ export default function Home() {
             <div>
               <p className="eyebrow">Track Record</p>
               <h2 className="h-section">프로젝트 현황</h2>
-              <p className="lede">전국 7개 시·도에서 32개 현장을 수행했습니다. 수도권을 중심으로 충청 · 영남까지 이어집니다.</p>
+              <p className="lede">전국 {regions.length}개 시·도에서 {total}개 현장을 수행했습니다. 수도권을 중심으로 충청 · 영남까지 이어집니다.</p>
             </div>
             <div className="num" style={{ fontSize: "clamp(56px,7vw,100px)", fontWeight: 200, letterSpacing: "-.04em", lineHeight: 1, color: G.dark }}>
-              32<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: ".1em", fontWeight: 600, marginLeft: "8px" }}>PROJECTS</span>
+              {total}<span style={{ fontSize: "1rem", color: G.gold, letterSpacing: ".1em", fontWeight: 600, marginLeft: "8px" }}>PROJECTS</span>
+              {soldOutCount > 0 && <div className="pf-soldout-sum">완판 {soldOutCount}개 현장</div>}
             </div>
           </div>
 
@@ -501,7 +496,7 @@ export default function Home() {
             <div className="map-head">
               <div>
                 <div style={{ fontSize: ".65rem", letterSpacing: "3px", color: G.gold, textTransform: "uppercase", marginBottom: "6px", fontWeight: 700 }}>Nationwide Coverage</div>
-                <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>전국 7개 시·도, 32개 현장</p>
+                <p style={{ fontSize: "1.1rem", fontWeight: 700, color: G.dark }}>전국 {regions.length}개 시·도, {total}개 현장</p>
               </div>
               <p style={{ fontSize: ".78rem", color: G.muted }}>원이 클수록 수행 현장이 많은 지역입니다</p>
             </div>
@@ -555,12 +550,22 @@ export default function Home() {
           </div>
 
           <div className="card-white rise">
-            <p className="eyebrow">2015 → 2026 전체 진행 프로젝트</p>
+            <p className="eyebrow">{firstYear} → {lastYear} 전체 진행 프로젝트</p>
             {timelineGroups.map((group) => (
               <div key={group.year} className="tl-group">
                 <div className="tl-group-year num">{group.year}</div>
                 <div className="tl-group-items">
-                  {group.items.map((item, i) => <span key={i} className="tl-chip">{item.name}</span>)}
+                  {group.items.map((item) => {
+                    const badge = saleBadge(item);
+                    const meta = [item.developer && `시행 ${item.developer}`, item.brand].filter(Boolean).join(" · ");
+                    return (
+                      <span key={item.id ?? item.title} className={`tl-chip${meta ? " tl-chip--rich" : ""}`}>
+                        <span className="tl-chip-name">{item.title}</span>
+                        {badge && <em className={`tl-badge${item.sold_out ? " tl-badge--sold" : ""}`}>{badge}</em>}
+                        {meta && <small className="tl-chip-meta">{meta}</small>}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             ))}

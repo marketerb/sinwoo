@@ -1,0 +1,52 @@
+-- 분양실적 확장: 연도 · 지역 · 시행사 · 브랜드 · 분양률 · 완판 · 노출 · 정렬
+ALTER TABLE portfolios ALTER COLUMN description DROP NOT NULL;
+ALTER TABLE portfolios ALTER COLUMN location DROP NOT NULL;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS year INTEGER;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS region TEXT;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS developer TEXT;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS brand TEXT;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS sale_rate INTEGER CHECK (sale_rate BETWEEN 0 AND 100);
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS sold_out BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS is_visible BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS portfolios_year_idx ON portfolios (year DESC, sort_order);
+
+-- 지명원 기준 32개 현장 초기 데이터 (같은 이름이 이미 있으면 건너뜀)
+INSERT INTO portfolios (year, title, region, sold_out, sort_order, location, status, description)
+SELECT v.year, v.title, v.region, v.sold_out, v.sort_order, v.region, '완료', ''
+FROM (VALUES
+  (2026, '힐스테이트 회룡역파크뷰', '경기', FALSE, 0),
+  (2025, '동작구 보라매 파르크힐', '서울', TRUE, 1),
+  (2025, '이문 아이파크자이 3단지', '서울', TRUE, 2),
+  (2025, '천안 힐스테이트 두정역', '충남', TRUE, 3),
+  (2024, '이수 헤리드', '서울', FALSE, 4),
+  (2024, '신광교 클라우드시티', '경기', FALSE, 5),
+  (2024, '신길 AK 푸르지오', '서울', FALSE, 6),
+  (2023, '상도 푸르지오 클라베뉴', '서울', FALSE, 7),
+  (2023, '한화 포레나 인천학익', '인천', FALSE, 8),
+  (2023, '오산 세마 현대프리미어 캠퍼스', '경기', FALSE, 9),
+  (2022, '지축 아쿠아테라스몰', '경기', FALSE, 10),
+  (2022, '포항 아이파크', '경북', FALSE, 11),
+  (2021, '마곡 르웨스트', '서울', FALSE, 12),
+  (2021, '마곡 그랑시엘', '서울', FALSE, 13),
+  (2020, '블루원 주차타워', '서울', FALSE, 14),
+  (2019, '김포 상미공단 센트럴 팩토리움', '경기', FALSE, 15),
+  (2019, '송림센트럴타워', '인천', FALSE, 16),
+  (2018, '마곡지구 매그넘793', '서울', FALSE, 17),
+  (2018, '마곡 M타워', '서울', FALSE, 18),
+  (2017, '해운대 뷰띠크테라스 호텔', '부산', FALSE, 19),
+  (2017, '인하대 헤리움 메트로타워', '인천', FALSE, 20),
+  (2017, '영종도 스카이파크리움', '인천', FALSE, 21),
+  (2016, '가산 경우 유미어스', '서울', FALSE, 22),
+  (2016, '에이스네스트빌', '서울', FALSE, 23),
+  (2016, '충북혁신도시 밀라움', '충북', FALSE, 24),
+  (2016, '마곡 문영퀸즈파크10', '서울', FALSE, 25),
+  (2016, '마곡 문영퀸즈파크9', '서울', FALSE, 26),
+  (2016, '배곧 힘찬헤리움2', '경기', FALSE, 27),
+  (2015, '배곧 힘찬헤리움1', '경기', FALSE, 28),
+  (2015, '마곡 프라이빗 타워2', '서울', FALSE, 29),
+  (2015, '동탄마크폴리스', '경기', FALSE, 30),
+  (2015, '안강프라이빗타워', '서울', FALSE, 31)
+) AS v(year, title, region, sold_out, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM portfolios p WHERE p.title = v.title);
