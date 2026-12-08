@@ -564,3 +564,19 @@ html.intro-pending .hero__in > :not(h1):not(.lede) { opacity: 0; transform: tran
   .foot__bot span + span::before { display: none; }
   .foot__bot > div { display: flex; flex-direction: column; gap: 6px; }
 }
+
+/* ============================================================
+   /portfolio — 전체 분양대행 실적
+   ============================================================ */
+.pf-hero { padding-top: clamp(130px, 16vw, 180px); padding-bottom: clamp(56px, 8vw, 88px); }
+.pf-hero h1 .eyebrow { font-size: .72rem; line-height: 1.4; margin-bottom: 18px; }
+.pf-hero .lede { max-width: 60ch; }
+.pf-crumb { display: flex; gap: 8px; font-size: .75rem; color: rgba(255,255,255,.5); margin-bottom: 28px; }
+.pf-crumb a { color: rgba(255,255,255,.7); }
+.pf-crumb a:hover { color: var(--gold2); }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 12px 48px; margin: 36px 0 0; padding: 24px 0 0; border-top: 1px solid var(--line-on-dark); }
+.pf-stats dt { font-size: 11px; font-weight: 600; letter-spacing: .16em; color: rgba(255,255,255,.55); }
+.pf-stats dd { margin: 6px 0 0; font-size: clamp(30px, 4vw, 44px); font-weight: 200; line-height: 1; color: #fff; }
+.pf-stats dd small { font-size: .4em; font-weight: 400; color: rgba(255,255,255,.55); margin-left: 4px; }
+.pf-items { list-style: none; margin: 0; padding: 0; }
+.pf-cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 40px; }

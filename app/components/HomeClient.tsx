@@ -265,7 +265,7 @@ export default function HomeClient({
 
         <div className="shell hero__in">
           <h1>
-            <span className="eyebrow hero__kw">분양대행사 신우아이앤씨</span>
+            <span className="eyebrow hero__kw">분양대행사 신우아이앤씨</span>{" "}
             <em>부동산의 가치를</em><br />설계하고 완성합니다
           </h1>
           <p className="lede">
