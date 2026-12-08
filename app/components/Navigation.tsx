@@ -12,16 +12,20 @@ const navItems = [
   { href: "#about",     id: "about",     label: "회사소개" },
   { href: "#business",  id: "business",  label: "사업영역" },
   { href: "#process",   id: "process",   label: "프로세스" },
-  { href: "#portfolio", id: "portfolio", label: "실적" },
+  { href: "/portfolio", id: "portfolio", label: "실적" },
   { href: "#contact",   id: "contact",   label: "문의" },
 ];
 
-export default function Navigation() {
+/**
+ * @param onHome 홈(/)에서 쓰면 섹션 앵커(#about)로, 다른 페이지에서 쓰면 홈 앵커(/#about)로 이동한다.
+ */
+export default function Navigation({ onHome = true }: { onHome?: boolean } = {}) {
+  const link = (href: string) => (href.startsWith("#") && !onHome ? `/${href}` : href);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrollProgress, setScrollProgress]  = useState(0);
   /* 히어로(어두운 영상) 위에서는 다크 글라스, 스크롤하면 흰 알약 */
   const [onHero, setOnHero] = useState(true);
-  const [active, setActive] = useState("home");
+  const [active, setActive] = useState(onHome ? "home" : "portfolio");
   const [pill, setPill] = useState<{ x: number; w: number; on: boolean }>({ x: 0, w: 0, on: false });
   const linksRef = useRef<HTMLDivElement>(null);
 
@@ -30,15 +34,16 @@ export default function Navigation() {
       const t = window.scrollY;
       const h = document.documentElement.scrollHeight - window.innerHeight;
       setScrollProgress(h > 0 ? (t / h) * 100 : 0);
-      setOnHero(t < window.innerHeight * 0.7);
+      setOnHero(onHome ? t < window.innerHeight * 0.7 : t < 160);
     };
     fn();
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
-  }, []);
+  }, [onHome]);
 
   /* 현재 보고 있는 섹션 */
   useEffect(() => {
+    if (!onHome) return;
     const secs = navItems.map(n => document.getElementById(n.id)).filter(Boolean) as HTMLElement[];
     if (!secs.length) return;
     const io = new IntersectionObserver((entries) => {
@@ -46,7 +51,7 @@ export default function Navigation() {
     }, { rootMargin: "-40% 0px -55% 0px" });
     secs.forEach(s => io.observe(s));
     return () => io.disconnect();
-  }, []);
+  }, [onHome]);
 
   /* 움직이는 알약 — 마우스를 따라 옮겨 다니고, 손을 떼면 현재 섹션 자리로 돌아간다 */
   const moveTo = (id: string) => {
@@ -95,7 +100,7 @@ export default function Navigation() {
         transition: "background .4s, border-color .4s, box-shadow .4s",
       }}>
         {/* Logo */}
-        <a href="#home" style={{ flexShrink: 0, textDecoration: "none", display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
+        <a href={onHome ? "#home" : "/"} style={{ flexShrink: 0, textDecoration: "none", display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
           <span style={{ fontSize: ".58rem", fontWeight: 800, letterSpacing: "3px", color: dark ? "#d4ad6e" : GOLD, textTransform: "uppercase" }}>SINWOO INC.</span>
           <span style={{ fontSize: ".88rem", fontWeight: 700, color: fg, letterSpacing: "-0.02em", transition: "color .4s" }}>신우아이앤씨</span>
         </a>
@@ -112,7 +117,7 @@ export default function Navigation() {
             pointerEvents: "none",
           }} />
           {navItems.map(item => (
-            <a key={item.href} href={item.href} data-id={item.id}
+            <a key={item.href} href={link(item.href)} data-id={item.id}
               onMouseEnter={() => moveTo(item.id)} onFocus={() => moveTo(item.id)}
               style={{ position: "relative", fontSize: ".82rem", fontWeight: active === item.id ? 700 : 500, color: active === item.id ? fg : fgSoft, padding: "8px 14px", borderRadius: "999px", textDecoration: "none", letterSpacing: "-0.01em", transition: "color .3s", whiteSpace: "nowrap" }}
             >{item.label}</a>
@@ -138,7 +143,7 @@ export default function Navigation() {
             </a>
           )}
           {/* Pill CTA */}
-          <a href="#contact"
+          <a href={link("#contact")}
             className="hidden md:inline-flex"
             style={{
               background: dark ? "#fff" : DARK, color: dark ? DARK : CREAM,
@@ -193,7 +198,7 @@ export default function Navigation() {
 
         <nav style={{ flex: 1, padding: "12px", overflowY: "auto" }}>
           {navItems.map((item, i) => (
-            <a key={item.href} href={item.href} onClick={closeMenu}
+            <a key={item.href} href={link(item.href)} onClick={closeMenu}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "space-between",
                 padding: "14px 16px", borderRadius: "12px",
@@ -217,7 +222,7 @@ export default function Navigation() {
           opacity: mobileMenuOpen ? 1 : 0, transform: mobileMenuOpen ? "translateY(0)" : "translateY(8px)",
           transitionDelay: mobileMenuOpen ? `${80 + navItems.length * 40}ms` : "0ms",
         }}>
-          <a href="#contact" onClick={closeMenu}
+          <a href={link("#contact")} onClick={closeMenu}
             style={{ display: "block", padding: "14px", borderRadius: "999px", background: DARK, color: CREAM, fontWeight: 600, fontSize: ".9rem", textAlign: "center", textDecoration: "none" }}
           >사업 문의하기 →</a>
           <a href={`tel:${DEFAULT_PHONE.replace(/[^0-9]/g, "")}`} onClick={closeMenu}
@@ -228,7 +233,7 @@ export default function Navigation() {
               style={{ display: "block", marginTop: "8px", padding: "13px", borderRadius: "999px", border: "1.5px solid rgba(0,0,0,0.14)", color: "#262627", fontWeight: 600, fontSize: ".88rem", textAlign: "center", textDecoration: "none" }}
             >지명원 다운로드 ↓</a>
           )}
-          <p style={{ textAlign: "center", fontSize: ".7rem", color: "#7a7a85", marginTop: "10px" }}>부동산 개발 · 분양대행 · 컨설팅</p>
+          <p style={{ textAlign: "center", fontSize: ".7rem", color: "#7a7a85", marginTop: "10px" }}>전국 분양대행사 · 부동산 개발 · 컨설팅</p>
         </div>
       </div>
     </>

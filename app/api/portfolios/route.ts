@@ -5,6 +5,7 @@ import {
   supabaseAdmin,
 } from "@/lib/supabase-client";
 import { isAdmin, unauthorized } from "@/lib/admin";
+import { revalidatePublicPages } from "@/lib/site-data";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const optStr = (fd: FormData, key: string) => str(fd, key) || null;
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest) {
       .select();
 
     if (error) throw error;
+    revalidatePublicPages();
     return NextResponse.json(data?.[0], { status: 201 });
   } catch (error) {
     console.error("Error creating portfolio:", error);
@@ -115,6 +117,7 @@ export async function PUT(request: NextRequest) {
       .select();
 
     if (error) throw error;
+    revalidatePublicPages();
     return NextResponse.json(data?.[0]);
   } catch (error) {
     console.error("Error updating portfolio:", error);
@@ -137,6 +140,7 @@ export async function PATCH(request: NextRequest) {
 
     const { data, error } = await supabaseAdmin.from("portfolios").update(patch).eq("id", id).select();
     if (error) throw error;
+    revalidatePublicPages();
     return NextResponse.json(data?.[0]);
   } catch (error) {
     console.error("Error patching portfolio:", error);
@@ -161,6 +165,7 @@ export async function DELETE(request: NextRequest) {
       .eq("id", id);
 
     if (error) throw error;
+    revalidatePublicPages();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting portfolio:", error);

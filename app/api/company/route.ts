@@ -5,6 +5,7 @@ import {
   CompanyInfo,
 } from "@/lib/supabase-client";
 import { isAdmin, unauthorized } from "@/lib/admin";
+import { revalidatePublicPages } from "@/lib/site-data";
 import { isValidGaId } from "@/lib/site";
 
 export async function GET() {
@@ -53,6 +54,7 @@ export async function PUT(request: NextRequest) {
     if (kakao_channel !== undefined) companyInfo.kakao_channel = kakao_channel;
 
     const updated = await updateCompanyInfo(companyInfo);
+    revalidatePublicPages();
     return NextResponse.json(updated);
   } catch (error) {
     console.error("Error updating company info:", error);

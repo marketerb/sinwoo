@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { heroMapWillRun } from "@/lib/webgl";
 
 /**
  * 히어로 배경의 마곡 3D 도시 지도.
@@ -24,22 +25,15 @@ const CAM = {
   enterMs: 2800,
 };
 
-function hasWebGL() {
-  try {
-    const c = document.createElement("canvas");
-    return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
-  } catch {
-    return false;
-  }
-}
-
-export default function HeroMap({ heroId = "home" }: { heroId?: string }) {
+export default function HeroMap({ heroId = "home", onFallback }: { heroId?: string; onFallback?: () => void }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
+  /* 지도가 실패하면 부모가 그때서야 배경 영상을 붙인다 (지도가 뜨는 동안엔 영상을 아예 받지 않음) */
+  const fallbackRef = useRef(onFallback);
+  useEffect(() => { fallbackRef.current = onFallback; }, [onFallback]);
 
   useEffect(() => {
-    if (window.matchMedia("(max-width: 820px)").matches) return;
-    if (!hasWebGL()) return;
+    if (!heroMapWillRun()) return;
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const el = boxRef.current;
@@ -59,6 +53,7 @@ export default function HeroMap({ heroId = "home" }: { heroId?: string }) {
       if (settled || disposed) return;
       setOn(false);
       try { video?.play(); } catch { }
+      fallbackRef.current?.();
     };
     const safety = window.setTimeout(revert, 12000);
 

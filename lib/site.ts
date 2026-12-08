@@ -21,7 +21,6 @@ export const FOUNDED_YEAR = 2015;
 export const CEO_NAME = "임중용";
 export const BUSINESS_NUMBER = "192-88-02038";
 export const PHONE = "1877-8489";
-export const PHONE_INTL = "+82-1877-8489";
 
 export const ADDRESS = {
   streetAddress: "마곡중앙6로 45 리더스퀘어마곡 6층",

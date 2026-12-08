@@ -152,7 +152,9 @@ body {
   color: #fff;
 }
 .hero__media { position: absolute; inset: 0; z-index: 0; background: #0a0c10; }
-.hero__media video {
+.hero__media video,
+.hero__media .hero__poster {
+  position: absolute; inset: 0;
   width: 100%; height: 100%; object-fit: cover; display: block;
   filter: saturate(.5) contrast(1.05) brightness(.8);
 }
@@ -232,6 +234,8 @@ html.intro-pending .hero__in > :not(h1):not(.lede) { opacity: 0; transform: tran
   font-weight: 800; line-height: 1.06; letter-spacing: -.04em;
   max-width: 16ch; text-shadow: 0 2px 30px rgba(0,0,0,.35);
 }
+/* h1 안의 키워드 라벨 — 기존 eyebrow 모양을 그대로 쓴다 */
+.hero h1 .hero__kw { font-size: clamp(.72rem, 1vw, .82rem); line-height: 1.4; letter-spacing: .18em; color: rgba(255,255,255,.82); text-shadow: none; }
 .hero h1 em { font-style: normal; font-weight: 200; color: rgba(255,255,255,.7); letter-spacing: -.02em; }
 .hero .lede { color: rgba(255,255,255,.72); max-width: 44ch; margin-top: clamp(20px, 3vh, 32px); font-weight: 300; }
 .hero .lede b { color: #fff; font-weight: 600; }
@@ -436,6 +440,7 @@ html.intro-pending .hero__in > :not(h1):not(.lede) { opacity: 0; transform: tran
 .tl-chip-meta { flex-basis: 100%; font-size: .7rem; color: var(--muted); letter-spacing: .1px; }
 .tl-badge { font-style: normal; font-size: .64rem; font-weight: 800; letter-spacing: .3px; padding: 2px 7px; border-radius: 100px; color: var(--gold); background: var(--gold-pale); border: 1px solid rgba(184,147,90,0.28); line-height: 1.5; }
 .tl-badge--sold { color: #fff; background: var(--gold); border-color: var(--gold); }
+.pf-more { display: flex; justify-content: center; padding-top: 24px; margin-top: 8px; border-top: 1px solid rgba(0,0,0,0.05); }
 .pf-soldout-sum { margin-top: 10px; font-size: .8rem; font-weight: 700; letter-spacing: 0; color: var(--gold); text-align: right; }
 
 .map-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
@@ -548,7 +553,8 @@ html.intro-pending .hero__in > :not(h1):not(.lede) { opacity: 0; transform: tran
   .tl-chip { font-size: .86rem; padding: 9px 16px; }
   .tl-chip-meta { font-size: .76rem; }
   .tl-badge { font-size: .7rem; }
-  .pf-soldout-sum { text-align: left; }
+  .pf-more { display: flex; justify-content: center; padding-top: 24px; margin-top: 8px; border-top: 1px solid rgba(0,0,0,0.05); }
+.pf-soldout-sum { text-align: left; }
   .map-wrap { grid-template-columns: 1fr; gap: 32px; }
   .map-canvas { max-width: 290px; }
   .map-row-sites { font-size: .86rem; }
