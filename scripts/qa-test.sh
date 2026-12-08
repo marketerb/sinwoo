@@ -297,7 +297,7 @@ echo ""
 echo "📋 다음 단계:"
 echo "1. 수동 테스트 체크리스트: QA_CHECKLIST.md 참고"
 echo "2. 브라우저 테스트: npm run dev 후 http://localhost:3000 접속"
-echo "3. 로그인 테스트: /login (ID: sinwoo, PW: 0909@@)"
+echo "3. 로그인 테스트: /login (ADMIN_USERNAME / ADMIN_PASSWORD 환경변수 값)"
 echo "4. Lighthouse 검사: Chrome DevTools > Lighthouse"
 echo "5. 성능 프로파일링: Chrome DevTools > Performance"
 

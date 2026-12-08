@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { getCompanyInfo } from "@/lib/supabase-client";
+import { isValidGaId } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -41,7 +42,9 @@ export default async function RootLayout({
   let gaId: string | undefined;
   try {
     const company = await getCompanyInfo();
-    gaId = company?.ga_tracking_id || undefined;
+    const raw = String(company?.ga_tracking_id ?? "").trim();
+    /* 형식이 맞는 ID 만 인라인 스크립트에 넣는다 (DB 값 그대로 주입 금지) */
+    gaId = isValidGaId(raw) ? raw : undefined;
   } catch {
     /* DB 미연결 시 GA 없이 정상 렌더 */
   }

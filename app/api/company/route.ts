@@ -4,6 +4,8 @@ import {
   updateCompanyInfo,
   CompanyInfo,
 } from "@/lib/supabase-client";
+import { isAdmin, unauthorized } from "@/lib/admin";
+import { isValidGaId } from "@/lib/site";
 
 export async function GET() {
   try {
@@ -20,6 +22,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!(await isAdmin(request))) return unauthorized();
   try {
     const body = await request.json();
     const { company_name, phone, fax, email, address, description, ga_tracking_id, kakao_channel } = body;
@@ -37,7 +40,16 @@ export async function PUT(request: NextRequest) {
 
     if (fax !== undefined) companyInfo.fax = fax;
     if (description !== undefined) companyInfo.description = description;
-    if (ga_tracking_id !== undefined) companyInfo.ga_tracking_id = ga_tracking_id;
+    if (ga_tracking_id !== undefined) {
+      const ga = String(ga_tracking_id ?? "").trim();
+      if (ga && !isValidGaId(ga)) {
+        return NextResponse.json(
+          { error: "GA 측정 ID 형식이 올바르지 않습니다. (예: G-XXXXXXXXXX)" },
+          { status: 400 }
+        );
+      }
+      companyInfo.ga_tracking_id = ga;
+    }
     if (kakao_channel !== undefined) companyInfo.kakao_channel = kakao_channel;
 
     const updated = await updateCompanyInfo(companyInfo);

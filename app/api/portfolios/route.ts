@@ -4,15 +4,7 @@ import {
   uploadPortfolioImage,
   supabaseAdmin,
 } from "@/lib/supabase-client";
-import { verifyToken } from "@/lib/auth";
-
-/* 쓰기 요청은 관리자 로그인 쿠키가 있어야만 허용 */
-async function isAdmin(request: NextRequest) {
-  const token = request.cookies.get("auth-token")?.value;
-  return !!token && !!(await verifyToken(token));
-}
-
-const unauthorized = () => NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+import { isAdmin, unauthorized } from "@/lib/admin";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const optStr = (fd: FormData, key: string) => str(fd, key) || null;

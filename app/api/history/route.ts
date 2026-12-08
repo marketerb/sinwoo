@@ -7,6 +7,7 @@ import {
   History,
   supabaseAdmin,
 } from "@/lib/supabase-client";
+import { isAdmin, unauthorized } from "@/lib/admin";
 
 export async function GET() {
   try {
@@ -23,6 +24,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  if (!(await isAdmin(request))) return unauthorized();
   try {
     const body = await request.json();
     const { year, title, description } = body;
@@ -61,6 +63,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!(await isAdmin(request))) return unauthorized();
   try {
     const body = await request.json();
     const { id, year, title, description } = body;
@@ -96,6 +99,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!(await isAdmin(request))) return unauthorized();
   try {
     const { id } = await request.json();
 
