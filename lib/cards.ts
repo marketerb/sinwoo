@@ -19,6 +19,7 @@ export const CARDS: Card[] = [
     name: "임중용",
     title: "대표이사",
     mobile: "010-7700-4775",
+    email: "sinwooinc2014@naver.com",
   },
 ];
 
