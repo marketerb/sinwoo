@@ -46,3 +46,7 @@ Thumbs.db
 
 # maplibre 워커 — scripts/copy-maplibre-worker.mjs 가 predev/prebuild 에서 복사
 /public/vendor/maplibre/
+
+# 로컬 테스트 산출물 (세션 쿠키 · 로그)
+cookies.txt
+*.log

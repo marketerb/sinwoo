@@ -1,26 +1,35 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
+/** Supabase 환경변수가 모두 설정되어 있는지 */
+export const isSupabaseConfigured = !!supabaseUrl && !!supabaseKey;
+
+/*
+ * createClient 는 URL/키가 비어 있으면 import 시점에 예외를 던진다.
+ * 환경변수 없이도 빌드·프리렌더가 되도록, 미설정 시엔 "사용할 때" 예외를 던지는 대역을 둔다.
+ * (호출부는 모두 try/catch 로 기본 데이터에 폴백한다)
+ */
+function makeClient(url: string, key: string): SupabaseClient {
+  if (url && key) return createClient(url, key);
+  return new Proxy({} as SupabaseClient, {
+    get() {
+      throw new Error("Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / keys missing)");
+    },
+  });
+}
+
 // Client for browser
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = makeClient(supabaseUrl, supabaseKey);
 
 // Client for server with service role
-export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+export const supabaseAdmin = makeClient(supabaseUrl, serviceRoleKey);
 
 // Types
-export interface Portfolio {
-  id?: string;
-  title: string;
-  description: string;
-  location: string;
-  status: string;
-  image_url: string;
-  created_at?: string;
-  updated_at?: string;
-}
+export type { Portfolio } from "./portfolio";
+import type { Portfolio } from "./portfolio";
 
 export interface History {
   id?: string;
@@ -51,6 +60,8 @@ export async function getPortfolios() {
   const { data, error } = await supabase
     .from("portfolios")
     .select("*")
+    .order("year", { ascending: false, nullsFirst: false })
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;

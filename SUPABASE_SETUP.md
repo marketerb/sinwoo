@@ -115,7 +115,14 @@ CREATE INDEX idx_history_year ON history(year DESC);
 NEXT_PUBLIC_SUPABASE_URL=https://csipsantxmyaxixvbsei.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+# 관리자 로그인 (값은 저장소에 커밋하지 말고 Vercel 환경변수로만 설정)
+ADMIN_USERNAME=...
+ADMIN_PASSWORD=...
+NEXTAUTH_SECRET=...   # 충분히 긴 임의 문자열 (예: openssl rand -base64 32)
 ```
+
+세 값 중 하나라도 비어 있으면 관리자 로그인은 비활성화됩니다(로그인 API가 503 응답).
 
 ## RLS 정책 설명
 
