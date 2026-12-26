@@ -24,6 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     /* 명함은 검색에 노출하지 않는다 (카톡 · 문자 공유 미리보기는 그대로 동작) */
     robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+    /* iOS Safari 가 주소 · 번호 · 이메일을 자동 링크(점선 밑줄)로 바꾸지 않게 한다 */
+    formatDetection: { telephone: false, address: false, email: false },
     openGraph: {
       title,
       description,
