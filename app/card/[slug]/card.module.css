@@ -166,6 +166,7 @@ a.row:active { background: rgba(255, 255, 255, 0.03); }
 .rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rowLabel { font-size: 0.72rem; color: var(--c-muted); }
 .rowValue { font-size: 1rem; font-weight: 600; color: #fff; word-break: keep-all; overflow-wrap: anywhere; }
+.rowValue a, .page a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font: inherit !important; }
 .rowChevron { color: rgba(255, 255, 255, 0.28); display: inline-flex; }
 
 .actions { display: flex; flex-direction: column; gap: 10px; }
