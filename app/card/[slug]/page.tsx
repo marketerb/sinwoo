@@ -12,13 +12,14 @@ export function generateStaticParams() {
   return CARDS.map((c) => ({ slug: c.slug }));
 }
 
-const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "분양대행사 신우아이앤씨" };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const card = getCard((await params).slug);
   if (!card) return {};
   const title = `${card.name} ${card.title} · ${SITE_NAME} 디지털 명함`;
   const description = `분양대행사 ${COMPANY_LEGAL_NAME} ${card.title} ${card.name} — 연락처 저장 · 지명원 내려받기`;
+  /* 카톡 · 문자 공유 썸네일 — 명함 전용 이미지 (public/card/{slug}-og.png) */
+  const image = { url: `/card/${card.slug}-og.png`, width: 1200, height: 630, alt: `${card.name} ${card.title} 디지털 명함` };
   return {
     title: { absolute: title },
     description,
@@ -33,9 +34,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       siteName: SITE_NAME,
       locale: "ko_KR",
       type: "profile",
-      images: [OG_IMAGE],
+      images: [image],
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
 }
 
