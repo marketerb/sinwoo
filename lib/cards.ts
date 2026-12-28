@@ -18,7 +18,7 @@ export const CARDS: Card[] = [
     slug: "ceo",
     name: "임중용",
     title: "대표이사",
-    mobile: "010-7700-4775",
+    mobile: "010-3976-6866",
     email: "sinwooinc2014@naver.com",
   },
 ];
